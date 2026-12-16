@@ -217,7 +217,7 @@
   #r-info{font-size:.78rem; color:var(--cendre); letter-spacing:.06em}
   #r-tab{width:100%; margin-top:12px; overflow-x:auto; padding:10px 8px; background:#0a0a0b; border:1px solid #26262b; border-radius:4px;
     font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.92rem; line-height:1.35; white-space:pre; color:var(--os)}
-  #r-tab .pas{display:inline-block; width:1.6ch; text-align:center}
+  #r-tab .pas{display:inline-block; width:2.3ch; text-align:center; letter-spacing:-.05em}
   #r-tab .pas.on{background:var(--sang); color:#fff; border-radius:2px}
   #r-tab .barre-m{color:var(--sang-vif)}
   #r-tab .nom{color:var(--cendre)}
@@ -251,7 +251,22 @@
   #j-effacer{margin-top:16px; font-size:.75rem; color:var(--cendre)}
 
   /* Téléphone à l'horizontale : tout compacter */
+  [hidden]{display:none!important}
+  #pivot{position:absolute; top:0; right:0; z-index:5; width:42px; height:42px; padding:0; font-size:1.35rem; line-height:1; color:var(--sang-vif)}
+  #pivot.on{color:var(--toxique); border-color:#3d6b17}
   @media (orientation:landscape) and (max-height:540px){
+    #pivot{width:34px; height:34px; font-size:1.1rem}
+    #pivot{right:auto; left:0}
+    /* Accordeur : écran à gauche, cordes à droite */
+    #vue-accordeur{display:grid; grid-template-columns:1.15fr 1fr; gap:14px; width:100%; align-items:start}
+    #vue-accordeur .ecran{margin-top:8px; padding:10px 12px 8px}
+    #note{font-size:4.2rem; min-height:4.4rem}
+    #meter{height:58px; margin:4px 0 0}
+    #vue-accordeur #strings{margin-top:8px}
+    #vue-accordeur p.help{grid-column:1 / -1; margin-top:4px}
+    /* Gammes : roulette et réglages à côté des contrôles */
+    #pratique{margin-top:6px}
+    .roue-boite{height:108px} .roue .pad{height:36px} .roue-cadre{top:36px}
     body{padding:8px 14px 16px}
     main{width:min(98vw,1100px)}
     h1{font-size:1.9rem; margin:0}
@@ -259,10 +274,12 @@
     .onglets{margin:2px 0 8px}
     .onglets button{padding:6px}
     .barre select,.barre button{padding:7px 12px}
-    body.gammes h1{display:none}
-    body.gammes .barre{position:absolute; top:0; right:0; width:auto}
-    body.gammes .barre select{width:200px; flex:none}
-    body.gammes .onglets{width:55%; align-self:flex-start}
+    h1{display:none}
+    .barre{position:absolute; top:0; right:0; width:auto}
+    .barre select{width:190px; flex:none}
+    .onglets{width:calc(100% - 330px); align-self:flex-start; margin-left:42px}
+    body.v-accordeur .onglets{width:calc(100% - 470px)}
+    body.v-journal .onglets{width:calc(100% - 42px)}
     .ctrl{margin-top:4px}
     .ctrl select{padding:6px 28px 6px 8px}
     #manche-boite{margin-top:6px}
@@ -274,6 +291,7 @@
 </head>
 <body>
 <main>
+  <button id="pivot" aria-label="Basculer l'écran à l'horizontale" title="Écran horizontal">⟲</button>
   <h1>Abysse</h1>
   <nav class="onglets" role="tablist">
     <button role="tab" data-vue="accordeur" class="on">Accordeur</button>
@@ -1094,6 +1112,29 @@ document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => alle
 window.addEventListener('DOMContentLoaded', () => {
   try { const v = localStorage.getItem('vue'); allerVue(VUES.includes(v) ? v : 'accordeur'); } catch(e){ allerVue('accordeur'); }
 });
+
+// Bascule manuelle à l'horizontale : plein écran + verrouillage, indépendant de la rotation auto du téléphone
+const pivot = document.getElementById('pivot');
+async function basculer(){
+  const o = screen.orientation;
+  if (pivot.classList.contains('on')){
+    try { o && o.unlock && o.unlock(); } catch(e){}
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch(e){}
+    pivot.classList.remove('on'); return;
+  }
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({navigationUI: 'hide'});
+    await o.lock('landscape');
+    pivot.classList.add('on');
+  } catch(e){
+    try { if (document.fullscreenElement) await document.exitFullscreen(); } catch(_){}
+    const b = document.createElement('div'); b.className = 'bandeau';
+    b.textContent = "Ce téléphone refuse la rotation forcée. Active la rotation auto dans les réglages rapides, ou utilise « Manche plein écran ».";
+    document.body.appendChild(b); setTimeout(() => b.remove(), 5000);
+  }
+}
+pivot.onclick = basculer;
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) pivot.classList.remove('on'); });
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
