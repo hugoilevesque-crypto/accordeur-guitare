@@ -134,7 +134,29 @@
   .ctrl label{display:flex; flex-direction:column; gap:3px; font-size:.62rem; color:var(--cendre); text-transform:uppercase; letter-spacing:.2em; flex:1; min-width:90px}
   .ctrl label.large{flex:2.2; min-width:170px}
   .ctrl select{width:100%; padding:9px 30px 9px 10px; font-size:.9rem}
-  #g-jouer{padding:9px 14px; font-size:.85rem}
+  /* Pratique : roulette de tempo */
+  #pratique{display:flex; gap:12px; align-items:stretch; margin-top:10px; width:100%}
+  .roue-boite{position:relative; width:96px; height:132px; flex:none; border:1px solid #2c2c31; border-radius:4px;
+    background:linear-gradient(90deg,#0b0b0c,#1a1a1d 50%,#0b0b0c); box-shadow:inset 0 0 18px #000}
+  .roue{height:100%; overflow-y:scroll; scroll-snap-type:y mandatory; scrollbar-width:none; overscroll-behavior:contain;
+    -webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent); mask-image:linear-gradient(180deg,transparent,#000 30%,#000 70%,transparent)}
+  .roue::-webkit-scrollbar{display:none}
+  .roue .pad{height:48px}
+  .roue .r{height:36px; scroll-snap-align:center; display:flex; align-items:center; gap:8px; padding-left:8px; color:var(--cendre); font-size:.95rem}
+  .roue .r::before{content:""; width:8px; height:1px; background:#55525a; flex:none}
+  .roue .r.dix{color:var(--os); font-weight:700; font-size:1.1rem}
+  .roue .r.dix::before{width:16px; height:2px; background:var(--sang-vif)}
+  .roue-cadre{position:absolute; left:0; right:0; top:48px; height:36px; pointer-events:none;
+    border-top:1px solid var(--sang-vif); border-bottom:1px solid var(--sang-vif); background:rgba(179,0,27,.12)}
+  .roue-cadre::after{content:"BPM"; position:absolute; right:6px; top:11px; font-size:.6rem; color:var(--sang-vif); letter-spacing:.15em}
+  .pr-col{flex:1; display:flex; flex-direction:column; gap:6px; min-width:0}
+  .pr-col select{padding:7px 30px 7px 10px; font-size:.82rem}
+  .pr-ligne{display:flex; gap:14px}
+  .pr-chk{display:flex; align-items:center; gap:6px; font-size:.78rem; color:var(--cendre); text-transform:uppercase; letter-spacing:.12em}
+  .pr-chk input{accent-color:#c4001d; width:16px; height:16px}
+  #g-jouer{padding:9px 14px; font-size:.95rem; font-weight:700; color:#fff; border-color:var(--sang);
+    background:linear-gradient(180deg,#d4001f,#7a0012); box-shadow:0 0 14px rgba(255,26,51,.35)}
+  #g-jouer.joue{background:linear-gradient(180deg,var(--acier2),var(--acier)); color:var(--toxique); border-color:#3d6b17; box-shadow:0 0 12px rgba(157,255,58,.35)}
   #g-notes{font-size:.95rem; letter-spacing:.15em; color:var(--os); flex:1}
   #pivoter{display:block; width:100%; margin-top:12px; padding:10px; font-size:.9rem; color:var(--sang-vif); border-color:#5a0010}
   .zm-barre{display:none}
@@ -146,7 +168,15 @@
   body.plein .zm-barre{display:flex; gap:10px; align-items:center; margin-bottom:6px}
   body.plein .zm-barre button{padding:8px 14px}
   #zm-titre{flex:1; text-align:center; font-size:.9rem; letter-spacing:.12em; color:var(--os)}
-  body.plein #manche-boite{margin-top:0; overflow:visible}
+  body.plein #manche-boite{margin-top:0; overflow:visible; flex:1; min-width:0}
+  .zm-corps{display:block}
+  body.plein .zm-corps{display:flex; gap:10px; align-items:center; flex:1; min-height:0}
+  body.plein #pratique{flex-direction:column; width:175px; flex:none; margin-top:0; gap:6px}
+  body.plein .pr-col select{font-size:.72rem; letter-spacing:.06em; padding:6px 26px 6px 8px}
+  body.plein .roue-boite{width:100%; height:108px}
+  body.plein .roue .pad{height:36px}
+  body.plein .roue-cadre{top:36px}
+  body.plein .pr-ligne{flex-direction:column; gap:4px}
   body.plein #manche{min-width:0; width:100%; max-height:calc(100% - 10px)}
   body.plein .pc-titre{margin-top:6px}
   @media (orientation:portrait){
@@ -231,18 +261,45 @@
       <label class="large">Gamme<select id="g-gamme"></select></label>
       <label>Position<select id="g-pos"></select></label>
     </div>
-    <div class="ctrl">
-      <button id="g-jouer">▶ Jouer la gamme</button>
-      <span id="g-notes"></span>
+    <div class="ctrl"><span id="g-notes"></span></div>
+    <div id="pratique-maison">
+      <div id="pratique">
+        <div class="roue-boite" title="Glisse pour changer le tempo">
+          <div class="roue" id="roue"></div>
+          <div class="roue-cadre"></div>
+        </div>
+        <div class="pr-col">
+          <select id="pr-sub" aria-label="Subdivision">
+            <option value="1">♩ Noires</option>
+            <option value="2">♪ Croches</option>
+            <option value="3">Triolets</option>
+            <option value="4">Doubles croches</option>
+          </select>
+          <select id="pr-pas" aria-label="Progression">
+            <option value="0">Tempo fixe</option>
+            <option value="2">Boucle +2 BPM</option>
+            <option value="5">Boucle +5 BPM</option>
+            <option value="10">Boucle +10 BPM</option>
+            <option value="-1">Boucle, tempo fixe</option>
+          </select>
+          <div class="pr-ligne">
+            <label class="pr-chk"><input type="checkbox" id="pr-clic" checked> Clic</label>
+            <label class="pr-chk"><input type="checkbox" id="pr-decompte" checked> Décompte</label>
+          </div>
+          <button id="g-jouer">▶ Jouer</button>
+        </div>
+      </div>
     </div>
     <button id="pivoter">⤢ Manche plein écran</button>
     <div id="zone-manche">
       <div class="zm-barre">
-        <button id="zm-jouer">▶ Jouer</button>
         <span id="zm-titre"></span>
         <button id="zm-fermer" aria-label="Fermer">✕</button>
       </div>
-      <div id="manche-boite"><svg id="manche" role="img" aria-label="Manche de guitare"></svg></div>
+      <div class="zm-corps">
+        <div id="pratique-plein"></div>
+        <div id="manche-boite"><svg id="manche" role="img" aria-label="Manche de guitare"></svg></div>
+      </div>
       <div class="pc-titre">Accords de puissance de la tonalité <small>(touche pour entendre et voir les formes)</small></div>
       <div id="g-pc"></div>
     </div>
@@ -771,16 +828,88 @@ function cheminGamme(){
   return c.concat(c.slice(0, -1).reverse());
 }
 
-let lecture = [];
-document.getElementById('g-jouer').onclick = () => {
+/* ---------- Pratique : tempo, boucle, progression ---------- */
+const BPM_MIN = 30, BPM_MAX = 260, HR = 36;
+const roue = document.getElementById('roue');
+const prSub = document.getElementById('pr-sub'), prPas = document.getElementById('pr-pas');
+const prClic = document.getElementById('pr-clic'), prDec = document.getElementById('pr-decompte');
+const btnJouer = document.getElementById('g-jouer');
+let bpm = 90;
+try {
+  const r = JSON.parse(localStorage.getItem('pratique') || '{}');
+  if (r.bpm) bpm = r.bpm; if (r.sub) prSub.value = r.sub; if (r.pas !== undefined) prPas.value = r.pas;
+  if (r.clic !== undefined) prClic.checked = r.clic; if (r.dec !== undefined) prDec.checked = r.dec;
+} catch(e){}
+function sauverPratique(){ try { localStorage.setItem('pratique', JSON.stringify({bpm, sub:prSub.value, pas:prPas.value, clic:prClic.checked, dec:prDec.checked})); } catch(e){} }
+[prSub, prPas, prClic, prDec].forEach(x => x.addEventListener('change', sauverPratique));
+
+(function construireRoue(){
+  let h = '<div class="pad"></div>';
+  for (let v = BPM_MIN; v <= BPM_MAX; v++) h += `<div class="r${v % 10 === 0 ? ' dix' : ''}">${v}</div>`;
+  roue.innerHTML = h + '<div class="pad"></div>';
+})();
+let roueAuto = false;
+function placerRoue(v, doux){
+  roueAuto = true;
+  roue.scrollTo({top: (v - BPM_MIN) * HR, behavior: doux ? 'smooth' : 'auto'});
+  setTimeout(() => roueAuto = false, doux ? 400 : 50);
+}
+let roueT;
+roue.addEventListener('scroll', () => {
+  const v = Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(roue.scrollTop / HR) + BPM_MIN));
+  if (!roueAuto) bpm = v;
+  clearTimeout(roueT); roueT = setTimeout(sauverPratique, 300);
+});
+// Toucher un chiffre le centre
+roue.addEventListener('click', e => { const r = e.target.closest('.r'); if (r){ bpm = +r.textContent; placerRoue(bpm, true); } });
+
+function clic(t, fort){
+  const ctx = getCtx(), o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'square'; o.frequency.value = fort ? 1760 : 1180;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(fort ? 0.25 : 0.14, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+  o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.05);
+}
+
+// Ordonnanceur : regarde 120 ms devant et planifie note par note, donc un changement de tempo agit tout de suite
+let lect = null;
+function arreter(){
+  if (lect){ clearInterval(lect.id); lect.minuteries.forEach(clearTimeout); }
+  lect = null; couper();
+  btnJouer.textContent = '▶ Jouer'; btnJouer.classList.remove('joue');
+}
+function demarrer(){
   const ctx = getCtx(); if (ctx.state === 'suspended') ctx.resume();
-  couper(); lecture.forEach(clearTimeout); lecture = [];
-  const m = midiCorde(), pas = 0.24, t0 = ctx.currentTime + 0.05;
-  cheminGamme().forEach(([s, f], i) => {
-    voixEnCours.push(...jouer([freqMidi(m[s] + f)], t0 + i*pas, lourd ? 0.5 : 0.7));
-    lecture.push(setTimeout(() => flash(s, f), (0.05 + i*pas) * 1000));
-  });
-};
+  arreter();
+  const base = cheminGamme(); if (!base.length) return;
+  const pas = +prPas.value, boucle = pas !== 0;
+  lect = { seq: boucle ? base.slice(0, -1) : base, idx: 0, n: 0, decompte: prDec.checked ? 4 : 0,
+           t: ctx.currentTime + 0.08, minuteries: [] };
+  btnJouer.textContent = '■ Arrêter'; btnJouer.classList.add('joue');
+  const m = midiCorde();
+  lect.id = setInterval(() => {
+    if (!lect) return;
+    const sub = +prSub.value;
+    while (lect && lect.t < ctx.currentTime + 0.12){
+      const temps = 60 / bpm;
+      if (lect.decompte > 0){ clic(lect.t, lect.decompte === 4); lect.t += temps; lect.decompte--; continue; }
+      if (lect.idx >= lect.seq.length){
+        if (!boucle){ const fin = (lect.t - ctx.currentTime) * 1000; const l = lect; l.minuteries.push(setTimeout(() => { if (lect === l) arreter(); }, fin + 300)); clearInterval(l.id); return; }
+        lect.idx = 0;
+        if (pas > 0){ bpm = Math.min(BPM_MAX, bpm + pas); placerRoue(bpm, true); sauverPratique(); }
+      }
+      const [s, f] = lect.seq[lect.idx];
+      const dur = Math.min(0.9, Math.max(0.12, temps / sub * 1.5));
+      const v = jouer([freqMidi(m[s] + f)], lect.t, dur);
+      voixEnCours.push(...v); if (voixEnCours.length > 40) voixEnCours.splice(0, voixEnCours.length - 40);
+      if (prClic.checked && lect.n % sub === 0) clic(lect.t, (lect.n / sub) % 4 === 0);
+      lect.minuteries.push(setTimeout(() => flash(s, f), Math.max(0, (lect.t - ctx.currentTime) * 1000)));
+      if (lect.minuteries.length > 60) lect.minuteries.splice(0, 30);
+      lect.idx++; lect.n++; lect.t += temps / sub;
+    }
+  }, 25);
+}
+btnJouer.onclick = () => lect ? arreter() : demarrer();
 
 function majAccordsPuissance(){
   const noms = nomsNotes();
@@ -804,6 +933,7 @@ function majAccordsPuissance(){
 }
 
 function majGammes(){
+  if (typeof arreter === 'function' && lect) arreter();
   const [g, k] = gGam.value.split('|');
   gamme = GAMMES[g][k];
   const noms = nomsNotes();
@@ -816,16 +946,20 @@ function toniqueParDefaut(){ tonique = midiCorde()[0] % 12; }
 toniqueParDefaut(); remplirToniques();
 gTon.onchange = () => { tonique = +gTon.value; tonManuelle = true; pcChoisi = null; majGammes(); };
 gGam.onchange = () => { try { localStorage.setItem('gamme', gGam.value); } catch(e){} majGammes(); };
-gPos.onchange = dessiner;
+gPos.onchange = () => { arreter(); dessiner(); };
 sel.addEventListener('change', () => { if (!tonManuelle) toniqueParDefaut(); remplirToniques(); pcChoisi = null; majGammes(); });
 majGammes();
 
 // Plein écran du manche
 function majTitreZM(){ document.getElementById('zm-titre').textContent = noteTon() + ' ' + gGam.selectedOptions[0].text + ' · ' + sel.value; }
 const noteTon = () => nomsNotes()[tonique];
-document.getElementById('pivoter').onclick = () => { majTitreZM(); document.body.classList.add('plein'); };
-document.getElementById('zm-fermer').onclick = () => document.body.classList.remove('plein');
-document.getElementById('zm-jouer').onclick = () => document.getElementById('g-jouer').click();
+const pratique = document.getElementById('pratique');
+document.getElementById('pivoter').onclick = () => {
+  majTitreZM(); document.getElementById('pratique-plein').appendChild(pratique);
+  document.body.classList.add('plein'); placerRoue(bpm);
+};
+function fermerPlein(){ document.getElementById('pratique-maison').appendChild(pratique); document.body.classList.remove('plein'); placerRoue(bpm); }
+document.getElementById('zm-fermer').onclick = fermerPlein;
 
 // Onglets
 document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => {
@@ -835,7 +969,8 @@ document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => {
   document.getElementById('vue-gammes').hidden = vue !== 'gammes';
   document.body.classList.toggle('gammes', vue === 'gammes');
   if (vue === 'gammes' && running) stopMic();
-  if (vue !== 'gammes') document.body.classList.remove('plein');
+  if (vue !== 'gammes'){ if (document.body.classList.contains('plein')) fermerPlein(); arreter(); }
+  else placerRoue(bpm);
   try { localStorage.setItem('vue', vue); } catch(e){}
 });
 try { const v = localStorage.getItem('vue'); if (v === 'gammes') document.querySelector('.onglets [data-vue="gammes"]').click(); } catch(e){}
