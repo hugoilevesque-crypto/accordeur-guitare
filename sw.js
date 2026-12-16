@@ -1,7 +1,7 @@
 // Hors ligne. Fichiers de l'application : réseau d'abord (mises à jour immédiates), copie en cache sinon.
 // Polices Google : cache d'abord.
-const CACHE = 'abysse-v6';
-const BASE = ['./', './index.html', './transport.js', './accords.js', './riffs.js', './journal.js',
+const CACHE = 'abysse-v7';
+const BASE = ['./', './index.html', './transport.js', './accords.js', './riffs.js', './journal.js', './seance.js', './partage.js',
               './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

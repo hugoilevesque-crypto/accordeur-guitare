@@ -221,6 +221,23 @@
   #r-tab .pas.on{background:var(--sang); color:#fff; border-radius:2px}
   #r-tab .barre-m{color:var(--sang-vif)}
   #r-tab .nom{color:var(--cendre)}
+  /* Partage, séance */
+  #pr-partager{padding:7px 10px; font-size:.75rem; color:var(--cendre)}
+  .bandeau{position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:80; max-width:92vw;
+    padding:10px 14px; background:#1b0d10; border:1px solid var(--sang); border-radius:4px; font-size:.85rem; box-shadow:0 6px 24px #000}
+  #s-lancer{width:100%; margin-bottom:12px; padding:14px; font-size:1.05rem; font-weight:700; color:#fff; border-color:var(--sang);
+    background:linear-gradient(180deg,#d4001f,#7a0012); box-shadow:0 0 16px rgba(255,26,51,.35)}
+  #seance{position:fixed; left:0; right:0; bottom:0; z-index:70; padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,#160709,#080808); border-top:2px solid var(--sang-vif); box-shadow:0 -8px 30px #000}
+  #seance[hidden]{display:none}
+  #seance .s-haut{display:flex; justify-content:space-between; align-items:baseline; gap:10px}
+  #seance .s-etape{font-size:.65rem; color:var(--sang-vif); letter-spacing:.2em; text-transform:uppercase}
+  #seance .s-chrono{font-size:1.1rem; color:var(--toxique); font-variant-numeric:tabular-nums}
+  #seance .s-titre{font-size:1.05rem; margin-top:2px}
+  #seance .s-texte{font-size:.8rem; color:var(--cendre); margin-top:3px; font-family:system-ui,sans-serif; line-height:1.4}
+  #seance .s-boutons{display:flex; gap:8px; margin-top:8px}
+  #seance .s-boutons button{flex:1; padding:9px; font-size:.82rem}
+  body.en-seance main{padding-bottom:150px}
   /* Journal */
   #j-liste{width:100%; display:flex; flex-direction:column; gap:8px}
   .j-ligne{display:flex; gap:10px; align-items:center; padding:10px; background:linear-gradient(180deg,var(--acier2),var(--acier)); border:1px solid #2c2c31; border-radius:3px}
@@ -348,6 +365,7 @@
             <button id="g-jouer">▶ Jouer</button>
             <button id="pr-propre" title="Enregistre ce tempo comme joué proprement">✓ Propre</button>
           </div>
+          <button id="pr-partager">🔗 Partager cet exercice</button>
         </div>
       </div>
     </div>
@@ -403,11 +421,18 @@
   </div>
 
   <div id="vue-journal" hidden>
+    <button id="s-lancer">▶ Séance du jour</button>
     <div id="j-liste"></div>
     <p class="help">Le journal reste sur cet appareil. Appuie sur « ✓ Propre » pendant ou après un exercice pour noter le tempo que tu joues proprement.</p>
     <button id="j-effacer">Effacer le journal</button>
   </div>
 </main>
+<div id="seance" hidden>
+  <div class="s-haut"><span class="s-etape"></span><span class="s-chrono">0:00</span></div>
+  <div class="s-titre"></div>
+  <div class="s-texte"></div>
+  <div class="s-boutons"><button id="s-prec">◀ Précédent</button><button id="s-suiv">Suivant ▶</button><button id="s-quitter">✕</button></div>
+</div>
 
 <script>
 // Notes MIDI, corde 6 (grave) vers corde 1 (aiguë). b = nommer en bémols.
@@ -1078,5 +1103,7 @@ if ('serviceWorker' in navigator) {
 <script src="accords.js"></script>
 <script src="riffs.js"></script>
 <script src="journal.js"></script>
+<script src="seance.js"></script>
+<script src="partage.js"></script>
 </body>
 </html>

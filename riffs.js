@@ -124,6 +124,8 @@
     };
   };
 
+  window.riffActuel = () => riff;
+  window.chargerRiff = r => { if (!r || !r.cases) return; riff = r; try { localStorage.setItem('riff', JSON.stringify(riff)); } catch(e){} rendre(); };
   window.cleRiff = () => riff ? `Riff · ${rStyle.selectedOptions[0].text}` : null;
 
   document.getElementById('r-generer').onclick = () => { const jouait = Transport.enCours(); Transport.arreter(); generer(); if (jouait) btnJouer.click(); };
