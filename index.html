@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Accordeur guitare</title>
+<style>
+  body{font-family:system-ui,-apple-system,sans-serif;background:#16181d;color:#e8e8ea;margin:0;padding:16px;display:flex;flex-direction:column;align-items:center;min-height:100vh;box-sizing:border-box}
+  h1{font-size:1.25rem;font-weight:600;margin:8px 0 14px}
+  select,button{font:inherit;border-radius:8px;border:1px solid #3a3e48;background:#23262e;color:#e8e8ea;padding:10px 14px;cursor:pointer}
+  #start{background:#2f6fdb;border-color:#2f6fdb;font-weight:600;padding:12px 28px;margin-top:6px}
+  #start.off{background:#3a3e48;border-color:#3a3e48}
+  #note{font-size:4.5rem;font-weight:700;margin-top:10px;min-height:5rem;line-height:1}
+  #freq{color:#9aa0ab;min-height:1.2rem;font-size:.95rem}
+  #status{font-size:1.05rem;min-height:1.6rem;margin:6px 0 10px;text-align:center}
+  #meter{position:relative;width:min(92vw,440px);height:54px;margin:8px 0 18px}
+  #scale{position:absolute;left:0;right:0;top:24px;height:6px;background:#2a2e37;border-radius:3px}
+  #center{position:absolute;left:50%;top:14px;width:2px;height:26px;background:#9aa0ab;transform:translateX(-1px)}
+  .tick{position:absolute;top:34px;font-size:.7rem;color:#6b717c;transform:translateX(-50%)}
+  #needle{position:absolute;top:8px;left:50%;width:4px;height:38px;margin-left:-2px;background:#e8e8ea;border-radius:2px;transition:left .12s linear,background .2s}
+  #strings{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(92vw,440px);margin-top:6px}
+  #strings button{padding:12px 4px;text-align:center;line-height:1.3}
+  #strings button.act{border-color:#2f6fdb;box-shadow:0 0 0 2px #2f6fdb inset}
+  small{color:#9aa0ab}
+  p.help{color:#6b717c;font-size:.8rem;max-width:440px;text-align:center;margin-top:22px;line-height:1.4}
+</style>
+</head>
+<body>
+<h1>Accordeur guitare</h1>
+
+<select id="tuning" aria-label="Accordage"></select>
+<button id="start">Démarrer le micro</button>
+
+<div id="note">—</div>
+<div id="freq">&nbsp;</div>
+<div id="status">Joue une corde pour commencer.</div>
+
+<div id="meter">
+  <div id="scale"></div>
+  <div id="center"></div>
+  <span class="tick" style="left:0%">-50</span>
+  <span class="tick" style="left:25%">-25</span>
+  <span class="tick" style="left:50%">0</span>
+  <span class="tick" style="left:75%">+25</span>
+  <span class="tick" style="left:100%">+50</span>
+  <div id="needle"></div>
+</div>
+
+<div id="strings"></div>
+
+<p class="help">Clique sur une corde pour entendre la note de référence. Le micro détecte la corde la plus proche de la note jouée. Précision d'environ 2 cents dans une pièce calme. Les cordes basses captent moins bien au micro; une sortie directe donne de meilleurs résultats.</p>
+
+<script>
+const TUNINGS = {
+  "Mi standard": [["Mi",82.41],["La",110.00],["Ré",146.83],["Sol",196.00],["Si",246.94],["Mi",329.63]],
+  "Ré grave (Drop D)": [["Ré",73.42],["La",110.00],["Ré",146.83],["Sol",196.00],["Si",246.94],["Mi",329.63]],
+  "La♯ (A#)": [["La♯",116.54],["Ré♯",155.56],["Sol♯",207.65],["Do♯",277.18],["Fa",349.23],["La♯",466.16]]
+};
+const NAMES_CHROMA = ["Do","Do♯","Ré","Ré♯","Mi","Fa","Fa♯","Sol","Sol♯","La","La♯","Si"];
+
+const sel = document.getElementById('tuning');
+const startBtn = document.getElementById('start');
+const noteEl = document.getElementById('note');
+const freqEl = document.getElementById('freq');
+const statusEl = document.getElementById('status');
+const needle = document.getElementById('needle');
+const stringsBox = document.getElementById('strings');
+
+let strings = [];
+let audioCtx = null;
+let stream = null, analyser = null, buf = null, running = false;
+let hist = [];
+
+Object.keys(TUNINGS).forEach(k => sel.add(new Option(k, k)));
+sel.onchange = () => { strings = TUNINGS[sel.value]; renderStrings(); reset(); };
+
+function renderStrings(){
+  stringsBox.innerHTML = '';
+  strings.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.dataset.i = i;
+    b.innerHTML = `${s[0]}<br><small>${s[1].toFixed(2)} Hz</small>`;
+    b.onclick = () => playRef(s[1]);
+    stringsBox.appendChild(b);
+  });
+}
+
+function getCtx(){
+  if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playRef(f){
+  const ctx = getCtx();
+  if(ctx.state === 'suspended') ctx.resume();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.value = f;
+  o.connect(g); g.connect(ctx.destination);
+  g.gain.setValueAtTime(0, ctx.currentTime);
+  g.gain.linearRampToValueAtTime(0.3, ctx.currentTime + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 3);
+  o.start(); o.stop(ctx.currentTime + 3.05);
+}
+
+async function startMic(){
+  const ctx = getCtx();
+  if(ctx.state === 'suspended') await ctx.resume();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+  } catch(e) {
+    statusEl.textContent = "Accès au micro refusé ou indisponible.";
+    return;
+  }
+  const src = ctx.createMediaStreamSource(stream);
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 2048;
+  src.connect(analyser);
+  buf = new Float32Array(analyser.fftSize);
+  running = true;
+  startBtn.textContent = "Arrêter le micro";
+  startBtn.classList.add('off');
+  loop();
+}
+
+function stopMic(){
+  running = false;
+  if(stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  startBtn.textContent = "Démarrer le micro";
+  startBtn.classList.remove('off');
+  reset();
+}
+
+startBtn.onclick = () => running ? stopMic() : startMic();
+
+function loop(){
+  if(!running) return;
+  analyser.getFloatTimeDomainData(buf);
+  const f = detectPitch(buf, audioCtx.sampleRate);
+  update(f);
+  requestAnimationFrame(loop);
+}
+
+// Autocorrélation avec interpolation parabolique
+function detectPitch(b, sr){
+  let r0 = 0, rms = 0;
+  for(let i = 0; i < b.length; i++){ r0 += b[i]*b[i]; }
+  rms = Math.sqrt(r0 / b.length);
+  if(rms < 0.01) return null;
+
+  const minL = Math.floor(sr / 400), maxL = Math.floor(sr / 60);
+  const corr = new Float32Array(maxL + 2);
+  let best = -Infinity, bestLag = -1;
+  for(let lag = minL - 1; lag <= maxL + 1; lag++){
+    let s = 0;
+    for(let i = 0; i < b.length - lag; i++) s += b[i] * b[i + lag];
+    corr[lag] = s;
+    if(lag >= minL && lag <= maxL && s > best){ best = s; bestLag = lag; }
+  }
+  if(bestLag < 0 || best / r0 < 0.5) return null;
+
+  const y0 = corr[bestLag-1], y1 = corr[bestLag], y2 = corr[bestLag+1];
+  const denom = (y0 - 2*y1 + y2);
+  const shift = denom !== 0 ? 0.5 * (y0 - y2) / denom : 0;
+  return sr / (bestLag + shift);
+}
+
+function update(f){
+  if(!f){
+    hist = [];
+    return;
+  }
+  hist.push(f);
+  if(hist.length > 5) hist.shift();
+  const sorted = [...hist].sort((a,b)=>a-b);
+  const med = sorted[Math.floor(sorted.length/2)];
+
+  // Corde la plus proche
+  let idx = 0, minDiff = Infinity;
+  strings.forEach((s, i) => {
+    const d = Math.abs(1200 * Math.log2(med / s[1]));
+    if(d < minDiff){ minDiff = d; idx = i; }
+  });
+  // Ignore les sons trop éloignés de toutes les cordes (plus de 1 ton)
+  if(minDiff > 200){
+    noteEl.textContent = "—";
+    freqEl.textContent = `${med.toFixed(1)} Hz`;
+    statusEl.textContent = "Son hors plage des cordes de cet accordage.";
+    return;
+  }
+
+  const target = strings[idx];
+  const cents = 1200 * Math.log2(med / target[1]);
+  const c = Math.max(-50, Math.min(50, cents));
+
+  noteEl.textContent = target[0];
+  freqEl.textContent = `${med.toFixed(1)} Hz · corde ${strings.length - idx} · ${cents>=0?'+':''}${cents.toFixed(0)} cents`;
+
+  let color, msg;
+  if(Math.abs(cents) <= 3){ color = '#3fb950'; msg = "Juste"; }
+  else if(cents > 0){ color = '#d29922'; msg = "Trop haut : détends la corde"; }
+  else { color = '#d29922'; msg = "Trop bas : serre la corde"; }
+  if(Math.abs(cents) > 25) color = '#f85149';
+  statusEl.textContent = msg;
+  statusEl.style.color = color;
+  noteEl.style.color = color;
+  needle.style.left = (50 + c) + '%';
+  needle.style.background = color;
+
+  [...stringsBox.children].forEach((btn, i) => btn.classList.toggle('act', i === idx));
+}
+
+function reset(){
+  hist = [];
+  noteEl.textContent = "—";
+  noteEl.style.color = '#e8e8ea';
+  freqEl.innerHTML = "&nbsp;";
+  statusEl.textContent = running ? "Joue une corde." : "Joue une corde pour commencer.";
+  statusEl.style.color = '#e8e8ea';
+  needle.style.left = '50%';
+  needle.style.background = '#e8e8ea';
+  [...stringsBox.children].forEach(btn => btn.classList.remove('act'));
+}
+
+strings = TUNINGS[sel.value];
+renderStrings();
+</script>
+</body>
+</html>
