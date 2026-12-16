@@ -1,7 +1,8 @@
 /* Transport commun : une seule horloge (12 « ticks » par temps) pilote la batterie,
    le clic et la source musicale (gamme ou riff). Les changements de tempo agissent au tick suivant. */
 (function(){
-  const TICKS = 12;
+  const TICKS = 120;   // divisible par 1, 2, 3, 4, 5, 6, 8 et 4/3 (quartolets)
+  const T16 = TICKS / 4, MESURE = TICKS * 4;
 
   /* ---------- Batterie : sons synthétisés une seule fois (rendu hors ligne), puis rejoués ---------- */
   const KIT = {};
@@ -70,6 +71,21 @@
       metal(oc, hp, 0.93); hp.connect(g); g.connect(out);
       bruit(oc, 1.8, [['highpass', 6000], ['peaking', 8000, 0.8, 4]], gg => decroit(gg, 0.4, 1.5, 0.004), out);
     }],
+    tom1: [0.6, (oc, out) => tom(oc, out, 210)],
+    tom2: [0.7, (oc, out) => tom(oc, out, 150)],
+    tom3: [0.8, (oc, out) => tom(oc, out, 98)],
+    ohat: [0.45, (oc, out) => {
+      const bp = oc.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 9500; bp.Q.value = 0.8;
+      const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500;
+      const g = oc.createGain(); decroit(g.gain, 1.2, 0.4, 0.002);
+      metal(oc, bp); bp.connect(hp); hp.connect(g); g.connect(out);
+    }],
+    bell: [0.9, (oc, out) => {
+      [[1.0, 0.5], [2.71, 0.25], [4.3, 0.12]].forEach(([r, v]) => { const o = oc.createOscillator(), g = oc.createGain();
+        o.frequency.value = 820 * r; decroit(g.gain, v, 0.8, 0.001); o.connect(g); g.connect(out); o.start(0); });
+      const hp = oc.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5000;
+      const g = oc.createGain(); decroit(g.gain, 0.5, 0.5); metal(oc, hp, 1.1); hp.connect(g); g.connect(out);
+    }],
     china: [1.0, (oc, out) => {
       const sat = sature(oc, 4); 
       const bp = oc.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 3600; bp.Q.value = 1.1;
@@ -79,6 +95,13 @@
       bruit(oc, 0.8, [['bandpass', 5000, 0.7]], gg => decroit(gg, 0.3, 0.6), out);
     }]
   };
+
+  function tom(oc, out, f){
+    const o = oc.createOscillator(), g = oc.createGain(), sat = sature(oc, 1.5);
+    o.frequency.setValueAtTime(f * 1.6, 0); o.frequency.exponentialRampToValueAtTime(f, 0.04); o.frequency.exponentialRampToValueAtTime(f * 0.85, 0.5);
+    decroit(g.gain, 0.9, f > 180 ? 0.45 : 0.65); o.connect(g); g.connect(sat); sat.connect(out); o.start(0);
+    bruit(oc, 0.1, [['bandpass', 2500, 0.8]], gg => decroit(gg, 0.35, 0.05), out);
+  }
 
   function preparerKit(){
     if (kitPret) return kitPret;
@@ -122,6 +145,8 @@
     hat: t => frappe('hat', t, 0.45), ride: t => frappe('ride', t, 0.4),
     crash: t => frappe('crash', t, 0.55), china: t => frappe('china', t, 0.5)
   };
+  // volumes de base par instrument pour l'onglet Jam
+  const NIVEAU = { kick: 1, snare: 0.9, hat: 0.45, ohat: 0.4, ride: 0.4, bell: 0.35, crash: 0.55, china: 0.5, tom1: 0.8, tom2: 0.85, tom3: 0.9 };
 
   // 16 doubles croches par mesure. K grosse caisse, S caisse claire, H charleston, R ride, C crash, X china
   const RYTHMES = {
@@ -136,6 +161,7 @@
   // Rendu hors ligne d'un rythme (pour écouter la batterie seule, ou pour les tests)
   async function demo(nom, tempo, mesures = 2){
     await preparerKit();
+    if (typeof nom === 'object') return demoSource(nom, tempo, mesures);
     const sr = getCtx().sampleRate, d16 = 60 / tempo / 4, n = 16 * mesures;
     const oc = new OfflineAudioContext(2, Math.ceil(sr * (n * d16 + 2)), sr);
     const b = construireBus(oc, oc.destination), r = RYTHMES[nom];
@@ -148,6 +174,15 @@
       if (r.X && r.X[i] === 'x') frappe('china', t, 0.5, oc, b);
       if (r.C && r.C[i] === 'x' && k === 0) frappe('crash', t, 0.55, oc, b);
     }
+    return oc.startRendering();
+  }
+  // Rendu hors ligne d'une source de batterie (style Jam) : source.coups(i) → [[nom, vélocité], …]
+  async function demoSource(source, tempo, mesures){
+    await preparerKit();
+    const sr = getCtx().sampleRate, d16 = 60 / tempo / 4, n = 16 * mesures;
+    const oc = new OfflineAudioContext(2, Math.ceil(sr * (n * d16 + 2)), sr);
+    const b = construireBus(oc, oc.destination);
+    for (let i = 0; i < n; i++) source.coups(i).forEach(([nom, v]) => frappe(nom, 0.05 + i * d16, v * (NIVEAU[nom] || 1), oc, b));
     return oc.startRendering();
   }
 
@@ -175,9 +210,9 @@
     arreter();
     if (!source || !source.longueur) return;
     const moi = ++jeton;
-    if (RYTHMES[prAcc.value]) await preparerKit();
+    if (RYTHMES[prAcc.value] || source.remplaceAcc) await preparerKit();
     if (moi !== jeton) return;            // un autre démarrage ou un arrêt est arrivé pendant la préparation
-    const pas = +prPas.value, boucle = pas !== 0;
+    const pas = source.toujoursBoucle ? 0 : +prPas.value, boucle = source.toujoursBoucle || pas !== 0;
     L = { source, boucle, pas, k: 0, etape: 0, dec: prDec.checked ? 4 * TICKS : 0, decK: 0,
           t: ctx.currentTime + 0.08, minuteries: [], fini: false };
     btnJouer.textContent = '■ Arrêter'; btnJouer.classList.add('joue');
@@ -202,19 +237,19 @@
         if (L.decK % TICKS === 0) clic(L.t, L.decK === 0);
         L.decK++; L.dec--; L.t += dt; continue;
       }
-      const k = L.k, src = L.source, acc = prAcc.value;
+      const k = L.k, src = L.source, acc = src.remplaceAcc ? 'aucun' : prAcc.value;
       // Batterie / clic
       if (acc === 'clic' && k % TICKS === 0) clic(L.t, (k / TICKS) % 4 === 0);
-      if (RYTHMES[acc] && k % 3 === 0){
-        const i = (k / 3) % 16, r = RYTHMES[acc];
+      if (RYTHMES[acc] && k % T16 === 0){
+        const i = (k / T16) % 16, r = RYTHMES[acc];
         const kickRiff = src.kicks && (acc === 'demi' || acc === 'dp16');
-        if (kickRiff){ if (src.kicks(k)) fut.kick(L.t); }
+        if (kickRiff){ if (src.kicks(k / T16)) fut.kick(L.t); }
         else if (r.K && r.K[i] === 'x') fut.kick(L.t, acc === 'dp16' && i % 2 ? 0.8 : 1);
         if (r.S && r.S[i] === 'x') fut.snare(L.t);
         if (r.H && r.H[i] === 'x') fut.hat(L.t);
         if (r.R && r.R[i] === 'x') fut.ride(L.t);
         if (r.X && r.X[i] === 'x') fut.china(L.t);
-        if (r.C && r.C[i] === 'x' && (k / 48) % 4 === 0) fut.crash(L.t);   // crash au début de chaque 4 mesures
+        if (r.C && r.C[i] === 'x' && k % (MESURE * 4) === 0) fut.crash(L.t);   // crash au début de chaque 4 mesures
       }
       // Source musicale
       const tpe = TICKS / src.pasParTemps;
@@ -237,7 +272,7 @@
 
   /* ---------- Source : gamme ---------- */
   function sourceGamme(){
-    const base = cheminGamme(), sub = +prSub.value, m = midiCorde();
+    const base = cheminGamme(), sub = prSub.value === 'q' ? 4 / 3 : +prSub.value, m = midiCorde();
     const seq = (+prPas.value !== 0 && base.length > 1) ? base.slice(0, -1) : base;
     return {
       pasParTemps: sub, longueur: seq.length,
@@ -253,10 +288,12 @@
   btnJouer.onclick = () => {
     if (L) return arreter();
     if (vueActive === 'riffs' && window.sourceRiff) demarrer(window.sourceRiff());
+    else if (vueActive === 'jam' && window.sourceJam) demarrer(window.sourceJam());
     else demarrer(sourceGamme());
   };
 
-  window.Transport = { demarrer, arreter, enCours: () => !!L, fut, clic, demo, preparerKit };
+  window.Transport = { demarrer, arreter, enCours: () => !!L, source: () => L && L.source.nom, fut, clic, demo, preparerKit,
+    frappe: (nom, t, v = 1) => frappe(nom, t, v * (NIVEAU[nom] || 1)) };
   // préparer les sons dès qu'on choisit une batterie
   prAcc.addEventListener('change', () => { if (RYTHMES[prAcc.value]) preparerKit(); });
 })();
