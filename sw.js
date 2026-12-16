@@ -1,6 +1,6 @@
 // Hors ligne. Fichiers de l'application : réseau d'abord (mises à jour immédiates), copie en cache sinon.
 // Polices Google : cache d'abord.
-const CACHE = 'abysse-v6';
+const CACHE = 'abysse-v7';
 const BASE = ['./', './index.html', './transport.js', './accords.js', './riffs.js', './journal.js',
               './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
