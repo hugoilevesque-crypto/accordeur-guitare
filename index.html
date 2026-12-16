@@ -113,6 +113,7 @@
   #strings button small{display:block; font-size:.7rem; color:var(--cendre); letter-spacing:.06em}
   #strings button .num{position:absolute; top:4px; left:7px; font-size:.62rem; color:var(--sang-vif)}
   #strings button.act{border-color:var(--sang-vif); box-shadow:0 0 14px rgba(255,26,51,.55), inset 0 0 12px rgba(179,0,27,.35)}
+  #strings button.verrou::after{content:"🎯"; position:absolute; top:3px; right:6px; font-size:.7rem}
   #strings button.act.juste{border-color:var(--toxique); box-shadow:0 0 16px rgba(157,255,58,.55), inset 0 0 12px rgba(157,255,58,.2)}
 
   p.help{color:#5a5754; font-size:.74rem; text-align:center; margin-top:22px; line-height:1.5; letter-spacing:.03em; font-family:system-ui,sans-serif}
@@ -328,7 +329,7 @@
 
   <div id="strings"></div>
 
-  <p class="help">Touche une corde, ou la grosse note, pour entendre la corde. Le bouton Saturé/Clean change le son. Le micro détecte la corde la plus proche. Précision d'environ 2 cents dans une pièce calme.</p>
+  <p class="help">Touche une corde, ou la grosse note, pour entendre la corde. Le bouton Saturé/Clean change le son. Le micro détecte la corde la plus proche. Pour changer d'accordage (ex. E vers Drop C), touche la corde à accorder pendant que le micro écoute : elle devient la cible 🎯. Précision d'environ 2 cents dans une pièce calme.</p>
   </div>
 
   <div id="vue-gammes" hidden>
@@ -505,6 +506,8 @@ const ROUGE = '#ff1a33', OS = '#e9e2cf', TOX = '#9dff3a';
 let strings = [];
 let audioCtx = null, stream = null, analyser = null, buf = null, running = false;
 let hist = [];
+let cible = null;   // corde visée verrouillée (touche une corde pendant que le micro écoute)
+function majVerrou(){ [...stringsBox.children].forEach((b, i) => b.classList.toggle('verrou', i === cible)); }
 
 try { const t = localStorage.getItem('accordage'); if (t && TUNINGS[t]) sel.dataset.init = t; } catch(e){}
 for (const g in GROUPS) {
@@ -524,7 +527,10 @@ function renderStrings(){
   strings.forEach((s, i) => {
     const b = document.createElement('button');
     b.innerHTML = `<span class="num">${strings.length - i}</span>${s[0]}<small>${s[1].toFixed(2)} Hz</small>`;
-    b.onclick = () => playRef(s[1]);
+    b.onclick = () => {
+      playRef(s[1]);
+      if (running){ cible = cible === i ? null : i; majVerrou(); }
+    };
     stringsBox.appendChild(b);
   });
 }
@@ -638,7 +644,7 @@ async function startMic(){
   }
   const src = ctx.createMediaStreamSource(stream);
   analyser = ctx.createAnalyser();
-  analyser.fftSize = 4096;
+  analyser.fftSize = 8192;
   src.connect(analyser);
   buf = new Float32Array(analyser.fftSize);
   running = true;
@@ -669,30 +675,45 @@ function loop(){
   requestAnimationFrame(loop);
 }
 
-// Autocorrélation avec interpolation parabolique
+// Autocorrélation en deux passes : grossière sur un signal décimé par 4 (rapide), puis fine autour du
+// candidat à pleine résolution, avec interpolation parabolique. Fenêtre de 8192 échantillons :
+// environ 6 périodes même pour un E grave de 8 cordes (41 Hz), donc lecture stable.
 function detectPitch(b, sr){
   const minL = Math.floor(sr / 520), maxL = Math.floor(sr / 37);
-  const N = b.length - maxL - 2; // fenêtre constante : pas de biais vers les petits délais
+  const N = b.length - maxL - 8;
   let r0 = 0;
   for(let i = 0; i < N; i++) r0 += b[i]*b[i];
   if(Math.sqrt(r0 / N) < 0.01) return null;
-  const corr = new Float32Array(maxL + 2);
-  let best = -Infinity, bestLag = -1;
-  for(let lag = minL - 1; lag <= maxL + 1; lag++){
+
+  // 1) passe grossière, décimée par 4
+  const D = 4, nd = Math.floor(b.length / D), d = new Float32Array(nd);
+  for(let i = 0; i < nd; i++){ const j = i * D; d[i] = b[j] + b[j+1] + b[j+2] + b[j+3]; }
+  const Nd = Math.floor(N / D), lo = Math.max(1, Math.floor(minL / D) - 1), hi = Math.ceil(maxL / D) + 1;
+  const c = new Float32Array(hi + 2);
+  let best = -Infinity, bl = -1;
+  for(let lag = lo; lag <= hi + 1; lag++){
     let s = 0;
-    for(let i = 0; i < N; i++) s += b[i] * b[i + lag];
-    corr[lag] = s;
-    if(lag >= minL && lag <= maxL && s > best){ best = s; bestLag = lag; }
+    for(let i = 0; i < Nd; i++) s += d[i] * d[i + lag];
+    c[lag] = s;
+    if(lag <= hi && s > best){ best = s; bl = lag; }
   }
-  if(bestLag < 0 || best / r0 < 0.5) return null;
-  // Premier sommet proche du maximum : évite de tomber une octave trop bas
-  for(let lag = minL; lag <= maxL; lag++){
-    if(corr[lag] >= 0.9 * best && corr[lag] >= corr[lag-1] && corr[lag] >= corr[lag+1]){ bestLag = lag; break; }
+  if(bl < 0) return null;
+  // premier sommet proche du maximum : évite de tomber une octave trop bas
+  for(let lag = lo + 1; lag <= hi; lag++){
+    if(c[lag] >= 0.9 * best && c[lag] >= c[lag-1] && c[lag] >= c[lag+1]){ bl = lag; break; }
   }
-  const y0 = corr[bestLag-1], y1 = corr[bestLag], y2 = corr[bestLag+1];
-  const d = (y0 - 2*y1 + y2);
-  const shift = d !== 0 ? 0.5 * (y0 - y2) / d : 0;
-  return sr / (bestLag + shift);
+
+  // 2) passe fine à pleine résolution autour du candidat
+  const corr = lag => { let s = 0; for(let i = 0; i < N; i++) s += b[i] * b[i + lag]; return s; };
+  let fb = -Infinity, fl = -1;
+  const a0 = Math.max(minL, bl * D - D - 2), a1 = Math.min(maxL, bl * D + D + 2);
+  const vals = {};
+  for(let lag = a0 - 1; lag <= a1 + 1; lag++){ vals[lag] = corr(lag); if(lag >= a0 && lag <= a1 && vals[lag] > fb){ fb = vals[lag]; fl = lag; } }
+  if(fl < 0 || fb / r0 < 0.5) return null;
+  const y0 = vals[fl-1], y1 = vals[fl], y2 = vals[fl+1];
+  const den = (y0 - 2*y1 + y2);
+  const shift = den !== 0 ? 0.5 * (y0 - y2) / den : 0;
+  return sr / (fl + shift);
 }
 
 function update(f){
@@ -707,12 +728,19 @@ function update(f){
     const d = Math.abs(1200 * Math.log2(med / s[1]));
     if(d < minDiff){ minDiff = d; idx = i; }
   });
+  if (cible !== null && strings[cible]){ idx = cible; minDiff = Math.min(Math.abs(1200 * Math.log2(med / strings[cible][1])), 199); }
+  const nomJoue = (FLATS[sel.value] ? FLAT : SHARP)[((Math.round(69 + 12 * Math.log2(med / 440)) % 12) + 12) % 12];
   if(minDiff > 200){
-    noteEl.textContent = "—";
-    freqEl.textContent = `${med.toFixed(1)} Hz`;
-    statusEl.textContent = "Hors plage";
+    // Loin de toute corde (ex. passage de E standard à Drop C) : on montre la note jouée,
+    // et on demande quelle corde viser plutôt que de deviner
+    noteEl.textContent = nomJoue;
+    noteEl.style.color = 'var(--cendre)';
+    freqEl.textContent = `${med.toFixed(1)} Hz · loin des cordes de cet accordage`;
+    statusEl.textContent = 'Touche la corde à accorder';
     statusEl.style.color = 'var(--cendre)';
+    needle.style.left = '50%'; needle.style.borderTopColor = '';
     body.classList.remove('juste','loin');
+    [...stringsBox.children].forEach(btn => btn.classList.remove('act', 'juste'));
     return;
   }
 
@@ -721,8 +749,11 @@ function update(f){
   const c = Math.max(-50, Math.min(50, cents));
   const juste = Math.abs(cents) <= 3;
 
-  noteEl.textContent = target[0];
-  freqEl.textContent = `${med.toFixed(1)} Hz · corde ${strings.length - idx} · ${cents>=0?'+':''}${cents.toFixed(0)} cents`;
+  const loinCible = Math.abs(cents) > 100;
+  noteEl.textContent = loinCible ? nomJoue : target[0];
+  freqEl.textContent = loinCible
+    ? `${med.toFixed(1)} Hz · vise ${target[0]} (corde ${strings.length - idx}) · ${cents >= 0 ? '+' : ''}${(cents / 100).toFixed(1)} demi-tons`
+    : `${med.toFixed(1)} Hz · corde ${strings.length - idx} · ${cents>=0?'+':''}${cents.toFixed(0)} cents`;
 
   body.classList.toggle('juste', juste);
   body.classList.toggle('loin', Math.abs(cents) > 25);
@@ -741,7 +772,7 @@ function update(f){
 }
 
 function reset(){
-  hist = [];
+  hist = []; cible = null; majVerrou();
   body.classList.remove('juste','loin');
   noteEl.textContent = "—";
   noteEl.style.color = '';
@@ -844,13 +875,17 @@ function remplirToniques(){
 }
 
 // Positions : fenêtre de 5 cases qui part de chaque note de la gamme sur la corde la plus grave
+// Positions : une boîte de 5 cases qui part de chaque note de la gamme sur la corde grave,
+// en montant à partir de la tonique jusqu'à la case 20 (la boîte finit à la 24).
+// Les boîtes sous la tonique (bas du manche) s'ajoutent à la fin.
 function positions(){
-  const bas = midiCorde()[0];
-  const debuts = [];
-  for (let f = 0; f < 12; f++) if (gamme.includes(((bas + f - tonique) % 12 + 12) % 12)) debuts.push(f);
-  // commencer par la tonique
-  const iT = debuts.findIndex(f => ((bas + f - tonique) % 12 + 12) % 12 === 0);
-  return iT > 0 ? debuts.slice(iT).concat(debuts.slice(0, iT)) : debuts;
+  const bas = midiCorde()[0], MAX = NB_CASES - 4;
+  const dans = f => gamme.includes(((bas + f - tonique) % 12 + 12) % 12);
+  const r = ((tonique - bas) % 12 + 12) % 12;
+  const haut = [], dessous = [];
+  for (let f = r; f <= MAX; f++) if (dans(f)) haut.push(f);
+  for (let f = 0; f < r; f++) if (dans(f)) dessous.push(f);   // le bas du manche, après le tour complet
+  return haut.concat(dessous);
 }
 function remplirPositions(){
   const v = gPos.value;
@@ -864,7 +899,7 @@ function fenetre(){
   const d = +gPos.value;
   return [d === 0 ? 0 : d - 0, d + 4]; // 5 cases
 }
-const dansFenetre = (f, w) => !w || (f >= w[0] && f <= w[1]) || (f >= w[0] + 12 && f <= w[1] + 12);
+const dansFenetre = (f, w) => !w || [-12, 0, 12].some(o => f >= w[0] + o && f <= w[1] + o);
 
 // Accords de puissance : degrés dont la quinte juste est dans la gamme
 function accordsPuissance(){
@@ -916,9 +951,9 @@ function dessiner(){
   el('rect', {x:G.xs[1], y:G.haut-12, width:G.xs[NB_CASES+1]-G.xs[1], height:G.H*(G.nC-1)+24, fill:'url(#bois)', rx:2}, svg);
   // zone de position
   if (w){
-    [0,12].forEach(o => {
+    [-12,0,12].forEach(o => {
       const a = Math.max(0, w[0]+o), b = w[1]+o;
-      if (a > NB_CASES) return;
+      if (a > NB_CASES || b < 0) return;
       const x1 = a === 0 ? 0 : G.xs[a], x2 = G.xs[Math.min(b, NB_CASES)+1];
       el('rect', {x:x1, y:G.haut-14, width:x2-x1, height:G.H*(G.nC-1)+28, fill:'rgba(179,0,27,.13)', stroke:'rgba(255,26,51,.35)', 'stroke-dasharray':'4 3'}, svg);
     });
