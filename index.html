@@ -239,6 +239,17 @@
   #seance .s-boutons{display:flex; gap:8px; margin-top:8px}
   #seance .s-boutons button{flex:1; padding:9px; font-size:.82rem}
   body.en-seance main{padding-bottom:150px}
+  /* Jam */
+  #vue-jam{width:100%; min-width:0}
+  #j-desc{font-size:.8rem; color:var(--cendre); line-height:1.45; margin:8px 0 0; font-family:system-ui,sans-serif}
+  #j-phrase{display:flex; gap:6px; width:100%; margin-top:10px}
+  #j-phrase span{flex:1; text-align:center; padding:7px 2px; font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; color:var(--cendre);
+    border:1px solid #2c2c31; border-radius:3px; background:#0d0d0f}
+  #j-phrase span.on{color:#fff; border-color:var(--sang-vif); background:#3a0008; box-shadow:0 0 12px rgba(255,26,51,.4)}
+  #j-phrase span:last-child.on{color:var(--toxique); border-color:var(--toxique); background:#16260a}
+  body.v-jam .pr-gammes, body.v-jam #pr-pas, body.v-jam #pr-acc, body.v-jam #pr-propre, body.v-jam #pr-record, body.v-jam #pr-partager{display:none}
+  #j-puce{display:none; position:fixed; right:12px; bottom:14px; z-index:60; padding:9px 14px; font-size:.8rem; color:var(--toxique); border-color:#3d6b17; box-shadow:0 0 14px rgba(157,255,58,.3)}
+  body.jam-actif:not(.v-jam):not(.v-gammes) #j-puce{display:block}
   /* Journal */
   #j-liste{width:100%; display:flex; flex-direction:column; gap:8px}
   .j-ligne{display:flex; gap:10px; align-items:center; padding:10px; background:linear-gradient(180deg,var(--acier2),var(--acier)); border:1px solid #2c2c31; border-radius:3px}
@@ -299,6 +310,7 @@
     <button role="tab" data-vue="gammes">Gammes</button>
     <button role="tab" data-vue="accords">Accords</button>
     <button role="tab" data-vue="riffs">Riffs</button>
+    <button role="tab" data-vue="jam">Jam</button>
     <button role="tab" data-vue="journal">Journal</button>
   </nav>
 
@@ -354,10 +366,14 @@
         </div>
         <div class="pr-col">
           <select id="pr-sub" class="pr-gammes" aria-label="Subdivision">
-            <option value="1">♩ Noires</option>
-            <option value="2">♪ Croches</option>
-            <option value="3">Triolets</option>
-            <option value="4">Doubles croches</option>
+            <option value="1">♩ Noires (1/temps)</option>
+            <option value="2">♪ Croches (2/temps)</option>
+            <option value="3">Triolets (3/temps)</option>
+            <option value="q">Quartolets (4 sur 3 temps)</option>
+            <option value="4">Doubles croches (4/temps)</option>
+            <option value="5">Quintolets (5/temps)</option>
+            <option value="6">Sextolets (6/temps)</option>
+            <option value="8">Triples croches (8/temps)</option>
           </select>
           <select id="pr-pas" aria-label="Progression">
             <option value="0">Tempo fixe</option>
@@ -439,6 +455,16 @@
     <p class="help">La batterie « demi-tempo » ou « double pédale » suit le riff. Le tempo et la progression sont partagés avec l'onglet Gammes.</p>
   </div>
 
+  <div id="vue-jam" hidden>
+    <div class="ctrl">
+      <label class="large">Style de batterie<select id="j-style"></select></label>
+    </div>
+    <p id="j-desc"></p>
+    <div id="j-phrase"><span>Groove A</span><span>Groove A</span><span>Variation B</span><span>Fill</span></div>
+    <div id="pratique-jam"></div>
+    <p class="help">Lance le jam, puis va dans Gammes ou Accords : la batterie continue pendant que tu regardes le manche. Change de style en jouant, le batteur suit à la double croche suivante.</p>
+  </div>
+
   <div id="vue-journal" hidden>
     <button id="s-lancer">▶ Séance du jour</button>
     <div id="j-liste"></div>
@@ -452,6 +478,7 @@
   <div class="s-texte"></div>
   <div class="s-boutons"><button id="s-prec">◀ Précédent</button><button id="s-suiv">Suivant ▶</button><button id="s-quitter">✕</button></div>
 </div>
+<button id="j-puce">■ Jam en cours</button>
 
 <script>
 // Notes MIDI, corde 6 (grave) vers corde 1 (aiguë). b = nommer en bémols.
@@ -1124,7 +1151,7 @@ function majAccordsPuissance(){
 }
 
 function majGammes(){
-  if (window.Transport) Transport.arreter();
+  if (window.Transport && Transport.source() !== 'jam') Transport.arreter();
   const [g, k] = gGam.value.split('|');
   gamme = GAMMES[g][k];
   const noms = nomsNotes();
@@ -1137,8 +1164,8 @@ function toniqueParDefaut(){ tonique = midiCorde()[0] % 12; }
 toniqueParDefaut(); remplirToniques();
 gTon.onchange = () => { tonique = +gTon.value; tonManuelle = true; pcChoisi = null; majGammes(); };
 gGam.onchange = () => { try { localStorage.setItem('gamme', gGam.value); } catch(e){} majGammes(); };
-gPos.onchange = () => { if (window.Transport) Transport.arreter(); dessiner(); };
-document.getElementById('g-motif').onchange = () => { if (window.Transport) Transport.arreter(); try { localStorage.setItem('motif', document.getElementById('g-motif').value); } catch(e){} };
+gPos.onchange = () => { if (window.Transport && Transport.source() !== 'jam') Transport.arreter(); dessiner(); };
+document.getElementById('g-motif').onchange = () => { if (window.Transport && Transport.source() !== 'jam') Transport.arreter(); try { localStorage.setItem('motif', document.getElementById('g-motif').value); } catch(e){} };
 try { const mo = localStorage.getItem('motif'); if (mo) document.getElementById('g-motif').value = mo; } catch(e){}
 sel.addEventListener('change', () => { if (!tonManuelle) toniqueParDefaut(); remplirToniques(); pcChoisi = null; majGammes(); });
 majGammes();
@@ -1155,7 +1182,7 @@ function fermerPlein(){ document.getElementById('pratique-maison').appendChild(p
 document.getElementById('zm-fermer').onclick = fermerPlein;
 
 // Onglets
-const VUES = ['accordeur', 'gammes', 'accords', 'riffs', 'journal'];
+const VUES = ['accordeur', 'gammes', 'accords', 'riffs', 'jam', 'journal'];
 let vueActive = 'accordeur';
 function allerVue(vue){
   vueActive = vue;
@@ -1163,11 +1190,14 @@ function allerVue(vue){
   VUES.forEach(v => { document.getElementById('vue-' + v).hidden = v !== vue; document.body.classList.toggle('v-' + v, v === vue); });
   document.body.classList.toggle('gammes', vue === 'gammes');
   if (vue !== 'accordeur' && running) stopMic();
-  if (window.Transport) Transport.arreter();
+  // le jam continue quand on va voir le manche ou les accords pour improviser
+  const garderJam = window.Transport && Transport.source() === 'jam' && (vue === 'gammes' || vue === 'accords' || vue === 'jam');
+  if (window.Transport && !garderJam) Transport.arreter();
   if (document.body.classList.contains('plein')) fermerPlein();
   if (vue === 'gammes') document.getElementById('pratique-maison').appendChild(pratique);
   if (vue === 'riffs') document.getElementById('pratique-riffs').appendChild(pratique);
-  if (vue === 'gammes' || vue === 'riffs') placerRoue(bpm);
+  if (vue === 'jam') document.getElementById('pratique-jam').appendChild(pratique);
+  if (vue === 'gammes' || vue === 'riffs' || vue === 'jam') placerRoue(bpm);
   document.dispatchEvent(new CustomEvent('vue', {detail: vue}));
   try { localStorage.setItem('vue', vue); } catch(e){}
 }
@@ -1210,5 +1240,6 @@ if ('serviceWorker' in navigator) {
 <script src="journal.js"></script>
 <script src="seance.js"></script>
 <script src="partage.js"></script>
+<script src="jam.js"></script>
 </body>
 </html>

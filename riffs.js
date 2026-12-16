@@ -119,7 +119,7 @@
         else voixEnCours.push(...jouer(accord(c.f).map(([s, f]) => freqMidi(m[s] + f)), t, dt * c.l * 0.95 + 0.05, {ecart: 0.005}));
         if (voixEnCours.length > 60) voixEnCours.splice(0, voixEnCours.length - 60);
       },
-      kicks(k){ if (k % 3) return false; const c = riff.cases[(k / 3) % n]; return !!c; },
+      kicks(d){ return !!riff.cases[d % n]; },   // d = index de double croche depuis le début
       fin(){ surligner(-1); }
     };
   };
