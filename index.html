@@ -752,26 +752,23 @@ function flash(s, f){
   setTimeout(() => g.setAttribute('r', r), 180);
 }
 
-// Chemin montant puis descendant sur une octave, dans la position choisie (ou autour de la tonique grave)
+// Joue exactement les cases allumées de la position : toutes les notes de la boîte,
+// de la plus grave à la plus aiguë, puis retour. Sans position : la boîte qui part de la tonique grave.
 function cheminGamme(){
-  const m = midiCorde(), w = fenetre();
-  let fDebut;
-  if (w){ fDebut = w[0]; } else { fDebut = ((tonique - m[0]) % 12 + 12) % 12; }
-  const zone = [Math.max(0, fDebut - 1), fDebut + 5];
-  // tonique la plus grave dans la zone
-  let depart = null;
-  for (let s = 0; s < m.length && !depart; s++)
-    for (let f = zone[0]; f <= zone[1]; f++) if (((m[s]+f - tonique) % 12 + 12) % 12 === 0){ depart = m[s]+f; break; }
-  if (depart === null) depart = m[0] + ((tonique - m[0]) % 12 + 12) % 12;
-  const pitches = gamme.map(d => depart + d).concat([depart + 12]);
-  const cases = []; let sCur = 0;
-  for (const p of pitches){
-    let trouve = null;
-    for (let s = sCur; s < m.length; s++){ const f = p - m[s]; if (f >= zone[0] && f <= zone[1] + 1){ trouve = [s, f]; break; } }
-    if (!trouve) for (let s = 0; s < m.length; s++){ const f = p - m[s]; if (f >= 0 && f <= NB_CASES){ trouve = [s, f]; } }
-    if (trouve){ cases.push(trouve); sCur = trouve[0]; }
-  }
-  return cases.concat(cases.slice(0, -1).reverse());
+  const m = midiCorde();
+  let w = fenetre();
+  if (!w){ const r = ((tonique - m[0]) % 12 + 12) % 12; w = [r, r + 4]; }
+  const vus = new Set(), cases = [];
+  for (let s = 0; s < m.length; s++)
+    for (let f = w[0]; f <= Math.min(w[1], NB_CASES); f++){
+      if (!gamme.includes(((m[s] + f - tonique) % 12 + 12) % 12)) continue;
+      const p = m[s] + f;
+      if (vus.has(p)) continue;          // même note sur deux cordes : on garde la plus grave
+      vus.add(p); cases.push([s, f, p]);
+    }
+  cases.sort((x, y) => x[2] - y[2]);
+  const c = cases.map(([s, f]) => [s, f]);
+  return c.concat(c.slice(0, -1).reverse());
 }
 
 let lecture = [];
