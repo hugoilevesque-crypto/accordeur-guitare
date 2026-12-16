@@ -304,7 +304,7 @@
 
   <div class="barre">
     <select id="tuning" aria-label="Accordage"></select>
-    <button id="son" aria-label="Type de son">Saturé</button>
+    <button id="son" aria-label="Type de son">Disto</button>
     <button id="start">Micro</button>
   </div>
 
@@ -329,7 +329,7 @@
 
   <div id="strings"></div>
 
-  <p class="help">Touche une corde, ou la grosse note, pour entendre la corde. Le bouton Saturé/Clean change le son. Le micro détecte la corde la plus proche. Pour changer d'accordage (ex. E vers Drop C), touche la corde à accorder pendant que le micro écoute : elle devient la cible 🎯. Précision d'environ 2 cents dans une pièce calme.</p>
+  <p class="help">Touche une corde, ou la grosse note, pour entendre la corde. Le bouton Disto/Clean change le son. Le micro détecte la corde la plus proche. Pour changer d'accordage (ex. E vers Drop C), touche la corde à accorder pendant que le micro écoute : elle devient la cible 🎯. Précision d'environ 2 cents dans une pièce calme.</p>
   </div>
 
   <div id="vue-gammes" hidden>
@@ -542,7 +542,16 @@ function getCtx(){
 
 // Corde pincée (Karplus-Strong). Le tampon est créé à un taux d'échantillonnage
 // choisi pour que la période tombe pile : la hauteur est exacte, sans arrondi.
+const cacheCordes = new Map();
 function pluck(ctx, f, dur){
+  // les tampons sont réutilisés (3 variantes par note et par durée) : moins de calcul pendant la lecture rapide
+  const cle = `${f.toFixed(2)}|${Math.ceil(dur * 10)}|${Math.floor(Math.random() * 3)}|${ctx.sampleRate}|${ctx === audioCtx ? 'v' : 'h'}`;
+  if (cacheCordes.has(cle)) return cacheCordes.get(cle);
+  const b = pluckCalc(ctx, f, Math.ceil(dur * 10) / 10);
+  if (ctx === audioCtx){ if (cacheCordes.size > 400) cacheCordes.clear(); cacheCordes.set(cle, b); }
+  return b;
+}
+function pluckCalc(ctx, f, dur){
   const N = Math.max(2, Math.round(48000 / f));
   const rate = (N + 0.5) * f;              // le filtre moyenneur ajoute ½ échantillon
   const len = Math.floor(rate * dur);
@@ -560,47 +569,67 @@ function pluck(ctx, f, dur){
 let lourd = true;
 try { lourd = localStorage.getItem('son') !== 'clean'; } catch(e){}
 const sonBtn = document.getElementById('son');
-function majSon(){ sonBtn.textContent = lourd ? 'Saturé' : 'Clean'; sonBtn.classList.toggle('lourd', lourd); }
+function majSon(){ sonBtn.textContent = lourd ? 'Disto' : 'Clean'; sonBtn.classList.toggle('lourd', lourd); }
 sonBtn.onclick = () => { lourd = !lourd; majSon(); try { localStorage.setItem('son', lourd ? 'lourd' : 'clean'); } catch(e){} };
 majSon();
 
-let courbe = null;
-function courbeDisto(){
-  if(courbe) return courbe;
-  const n = 2048; courbe = new Float32Array(n);
-  for(let i = 0; i < n; i++){ const x = i*2/n - 1; courbe[i] = Math.tanh(18*x) * 0.9 + 0.1*Math.tanh(4*x); }
-  return courbe;
+// ---------- Ampli : UNE seule chaîne partagée par toutes les notes (comme un vrai ampli) ----------
+// Avant, chaque note créait sa propre distorsion : à haute vitesse avec la batterie, le processeur audio
+// du téléphone saturait (craquements, arrêt). Maintenant les notes entrent toutes dans le même ampli.
+function courbe(k, asym){
+  const n = 2048, c = new Float32Array(n);
+  for (let i = 0; i < n; i++){ const x = i * 2 / n - 1; c[i] = Math.tanh(k * (x + asym)) - Math.tanh(k * asym); }
+  const m = Math.max(...c.map(Math.abs)); return c.map(v => v / m);
 }
+function filtre(ctx, type, f, q, g){ const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; if (q !== undefined) b.Q.value = q; if (g !== undefined) b.gain.value = g; return b; }
+function enSerie(...n){ for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i+1]); return n; }
 
-// Chaîne d'ampli : renvoie l'entrée; tout ce qui y entre passe par la même disto
-function chaine(ctx, t, dur){
-  const out = ctx.createGain();
-  out.gain.setValueAtTime(1, t);
-  out.gain.setTargetAtTime(0, t + Math.max(0.05, dur - 0.6), Math.min(0.15, dur / 4));
-  out.connect(ctx.destination);
-  if(lourd){
-    const pre = ctx.createBiquadFilter(); pre.type = 'highpass'; pre.frequency.value = 35;
-    const gain = ctx.createGain(); gain.gain.value = 6;
-    const ws = ctx.createWaveShaper(); ws.curve = courbeDisto(); ws.oversample = '4x';
-    const creux = ctx.createBiquadFilter(); creux.type = 'peaking'; creux.frequency.value = 750; creux.Q.value = 0.8; creux.gain.value = -8;
-    const grave = ctx.createBiquadFilter(); grave.type = 'lowshelf'; grave.frequency.value = 120; grave.gain.value = 5;
-    const baffle = ctx.createBiquadFilter(); baffle.type = 'lowpass'; baffle.frequency.value = 4800; baffle.Q.value = 0.9;
-    const vol = ctx.createGain(); vol.gain.value = 0.22;
-    pre.connect(gain); gain.connect(ws); ws.connect(creux);
-    creux.connect(grave); grave.connect(baffle); baffle.connect(vol); vol.connect(out);
-    return pre;
+function construireAmpli(ctx, dest, disto){
+  if (!disto){
+    const [entree, , sortie] = enSerie(filtre(ctx, 'lowpass', 3800, 0.6), filtre(ctx, 'highshelf', 2500, 0, 3), ctx.createGain());
+    sortie.gain.value = 0.7; sortie.connect(dest); return { entree, sortie };
   }
-  const ton = ctx.createBiquadFilter(); ton.type = 'lowpass'; ton.frequency.value = 3500;
-  const vol = ctx.createGain(); vol.gain.value = 0.7;
-  ton.connect(vol); vol.connect(out);
-  return ton;
+  // Pédale de boost (serre le grave, pousse les médiums), deux étages de gain, égaliseur, haut-parleur 4x12
+  const boostHP = filtre(ctx, 'highpass', 110, 0.7), boostMid = filtre(ctx, 'peaking', 750, 0.8, 7);
+  const g1 = ctx.createGain(); g1.gain.value = 28;
+  const ws1 = ctx.createWaveShaper(); ws1.curve = courbe(3, 0.08); ws1.oversample = '2x';
+  const inter = filtre(ctx, 'highpass', 80, 0.7), interLP = filtre(ctx, 'lowpass', 7000, 0.7);
+  const g2 = ctx.createGain(); g2.gain.value = 9;
+  const ws2 = ctx.createWaveShaper(); ws2.curve = courbe(2.5, 0); ws2.oversample = '2x';
+  const grave = filtre(ctx, 'lowshelf', 110, 0, 7);
+  const creux = filtre(ctx, 'peaking', 520, 0.7, -8);
+  const presence = filtre(ctx, 'peaking', 2800, 0.9, 4);
+  const resonance = filtre(ctx, 'peaking', 115, 1.2, 3);
+  // haut-parleur : coupe raide au-dessus de ~5 kHz pour enlever le grésillement (« fizz »)
+  const hp1 = filtre(ctx, 'lowpass', 5000, 0.9), hp2 = filtre(ctx, 'lowpass', 5600, 0.6), hp3 = filtre(ctx, 'highshelf', 4500, 0, -9);
+  const sortie = ctx.createGain(); sortie.gain.value = 0.16;
+  enSerie(boostHP, boostMid, g1, ws1, inter, interLP, g2, ws2, grave, creux, presence, resonance, hp1, hp2, hp3, sortie);
+  sortie.connect(dest);
+  return { entree: boostHP, sortie };
+}
+let ampli = null;
+function obtenirAmpli(){
+  const ctx = getCtx();
+  if (!ampli || ampli.disto !== lourd){
+    if (ampli){ const vieux = ampli.sortie; setTimeout(() => { try { vieux.disconnect(); } catch(e){} }, 4000); }
+    ampli = Object.assign(construireAmpli(ctx, ctx.destination, lourd), { disto: lourd });
+  }
+  return ampli.entree;
+}
+// Enveloppe d'une note, qui se branche dans l'ampli partagé
+function chaine(ctx, t, dur, dest){
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(1, t);
+  g.gain.setTargetAtTime(0, t + Math.max(0.05, dur - 0.5), Math.min(0.12, dur / 4));
+  g.connect(dest || obtenirAmpli());
+  return g;
 }
 
 // Joue une ou plusieurs notes (accord) ensemble, à l'instant t (secondes AudioContext)
 // o.mute : étouffé (palm mute), o.ecart : décalage entre cordes (gratté), o.vol : volume relatif
 function jouer(freqs, t, dur, o = {}){
-  const ctx = getCtx();
-  const entree = chaine(ctx, t, dur);
+  const ctx = o.ctx || getCtx();
+  const entree = chaine(ctx, t, dur, o.dest);
   let dest = entree;
   if (o.mute){ const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 0.7; lp.connect(entree); dest = lp; }
   const g = ctx.createGain(); g.gain.value = (o.vol || 1) / Math.sqrt(freqs.length);
