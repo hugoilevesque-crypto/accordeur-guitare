@@ -150,11 +150,32 @@
 </main>
 
 <script>
-const TUNINGS = {
-  "Mi standard": [["Mi",82.41],["La",110.00],["Ré",146.83],["Sol",196.00],["Si",246.94],["Mi",329.63]],
-  "Ré grave (Drop D)": [["Ré",73.42],["La",110.00],["Ré",146.83],["Sol",196.00],["Si",246.94],["Mi",329.63]],
-  "La♯ (A#)": [["La♯",116.54],["Ré♯",155.56],["Sol♯",207.65],["Do♯",277.18],["Fa",349.23],["La♯",466.16]]
+// Notes MIDI, corde 6 (grave) vers corde 1 (aiguë). b = nommer en bémols.
+const GROUPS = {
+  "Standard": {
+    "E Standard":  {m:[40,45,50,55,59,64]},
+    "Eb Standard": {m:[39,44,49,54,58,63], b:true},
+    "D Standard":  {m:[38,43,48,53,57,62]},
+    "C Standard":  {m:[36,41,46,51,55,60], b:true},
+    "B Standard":  {m:[35,40,45,50,54,59]},
+    "A# Standard": {m:[34,39,44,49,53,58]}
+  },
+  "Drop": {
+    "Drop D":  {m:[38,45,50,55,59,64]},
+    "Drop C#": {m:[37,44,49,54,58,63]},
+    "Drop C":  {m:[36,43,48,53,57,62]},
+    "Drop B":  {m:[35,42,47,52,56,61]},
+    "Drop A#": {m:[34,41,46,51,55,60]},
+    "Drop A":  {m:[33,40,45,50,54,59]}
+  }
 };
+const SHARP = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const FLAT  = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+const TUNINGS = {};
+for (const g in GROUPS) for (const k in GROUPS[g]) {
+  const t = GROUPS[g][k];
+  TUNINGS[k] = t.m.map(n => [(t.b ? FLAT : SHARP)[n % 12], 440 * Math.pow(2, (n - 69) / 12)]);
+}
 
 const sel = document.getElementById('tuning');
 const startBtn = document.getElementById('start');
@@ -172,7 +193,11 @@ let audioCtx = null, stream = null, analyser = null, buf = null, running = false
 let hist = [];
 
 try { const t = localStorage.getItem('accordage'); if (t && TUNINGS[t]) sel.dataset.init = t; } catch(e){}
-Object.keys(TUNINGS).forEach(k => sel.add(new Option(k, k)));
+for (const g in GROUPS) {
+  const og = document.createElement('optgroup'); og.label = g;
+  for (const k in GROUPS[g]) og.appendChild(new Option(k, k));
+  sel.appendChild(og);
+}
 if (sel.dataset.init) sel.value = sel.dataset.init;
 sel.onchange = () => {
   strings = TUNINGS[sel.value]; renderStrings(); reset();
@@ -220,7 +245,7 @@ async function startMic(){
   }
   const src = ctx.createMediaStreamSource(stream);
   analyser = ctx.createAnalyser();
-  analyser.fftSize = 2048;
+  analyser.fftSize = 4096;
   src.connect(analyser);
   buf = new Float32Array(analyser.fftSize);
   running = true;
@@ -241,28 +266,36 @@ function stopMic(){
 
 startBtn.onclick = () => running ? stopMic() : startMic();
 
+let frame = 0;
 function loop(){
   if(!running) return;
-  analyser.getFloatTimeDomainData(buf);
-  update(detectPitch(buf, audioCtx.sampleRate));
+  if((frame++ & 1) === 0){ // une analyse sur deux images : ménage la batterie
+    analyser.getFloatTimeDomainData(buf);
+    update(detectPitch(buf, audioCtx.sampleRate));
+  }
   requestAnimationFrame(loop);
 }
 
 // Autocorrélation avec interpolation parabolique
 function detectPitch(b, sr){
+  const minL = Math.floor(sr / 520), maxL = Math.floor(sr / 45);
+  const N = b.length - maxL - 2; // fenêtre constante : pas de biais vers les petits délais
   let r0 = 0;
-  for(let i = 0; i < b.length; i++) r0 += b[i]*b[i];
-  if(Math.sqrt(r0 / b.length) < 0.01) return null;
-  const minL = Math.floor(sr / 520), maxL = Math.floor(sr / 60);
+  for(let i = 0; i < N; i++) r0 += b[i]*b[i];
+  if(Math.sqrt(r0 / N) < 0.01) return null;
   const corr = new Float32Array(maxL + 2);
   let best = -Infinity, bestLag = -1;
   for(let lag = minL - 1; lag <= maxL + 1; lag++){
     let s = 0;
-    for(let i = 0; i < b.length - lag; i++) s += b[i] * b[i + lag];
+    for(let i = 0; i < N; i++) s += b[i] * b[i + lag];
     corr[lag] = s;
     if(lag >= minL && lag <= maxL && s > best){ best = s; bestLag = lag; }
   }
   if(bestLag < 0 || best / r0 < 0.5) return null;
+  // Premier sommet proche du maximum : évite de tomber une octave trop bas
+  for(let lag = minL; lag <= maxL; lag++){
+    if(corr[lag] >= 0.9 * best && corr[lag] >= corr[lag-1] && corr[lag] >= corr[lag+1]){ bestLag = lag; break; }
+  }
   const y0 = corr[bestLag-1], y1 = corr[bestLag], y2 = corr[bestLag+1];
   const d = (y0 - 2*y1 + y2);
   const shift = d !== 0 ? 0.5 * (y0 - y2) / d : 0;
