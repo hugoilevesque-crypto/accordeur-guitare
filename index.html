@@ -3,52 +3,151 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Accordeur guitare</title>
+<meta name="theme-color" content="#050505">
+<title>Accordeur — Abysse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <style>
-  body{font-family:system-ui,-apple-system,sans-serif;background:#16181d;color:#e8e8ea;margin:0;padding:16px;display:flex;flex-direction:column;align-items:center;min-height:100vh;box-sizing:border-box}
-  h1{font-size:1.25rem;font-weight:600;margin:8px 0 14px}
-  select,button{font:inherit;border-radius:8px;border:1px solid #3a3e48;background:#23262e;color:#e8e8ea;padding:10px 14px;cursor:pointer}
-  #start{background:#2f6fdb;border-color:#2f6fdb;font-weight:600;padding:12px 28px;margin-top:6px}
-  #start.off{background:#3a3e48;border-color:#3a3e48}
-  #note{font-size:4.5rem;font-weight:700;margin-top:10px;min-height:5rem;line-height:1}
-  #freq{color:#9aa0ab;min-height:1.2rem;font-size:.95rem}
-  #status{font-size:1.05rem;min-height:1.6rem;margin:6px 0 10px;text-align:center}
-  #meter{position:relative;width:min(92vw,440px);height:54px;margin:8px 0 18px}
-  #scale{position:absolute;left:0;right:0;top:24px;height:6px;background:#2a2e37;border-radius:3px}
-  #center{position:absolute;left:50%;top:14px;width:2px;height:26px;background:#9aa0ab;transform:translateX(-1px)}
-  .tick{position:absolute;top:34px;font-size:.7rem;color:#6b717c;transform:translateX(-50%)}
-  #needle{position:absolute;top:8px;left:50%;width:4px;height:38px;margin-left:-2px;background:#e8e8ea;border-radius:2px;transition:left .12s linear,background .2s}
-  #strings{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(92vw,440px);margin-top:6px}
-  #strings button{padding:12px 4px;text-align:center;line-height:1.3}
-  #strings button.act{border-color:#2f6fdb;box-shadow:0 0 0 2px #2f6fdb inset}
-  small{color:#9aa0ab}
-  p.help{color:#6b717c;font-size:.8rem;max-width:440px;text-align:center;margin-top:22px;line-height:1.4}
+  :root{
+    --noir:#050505; --acier:#141416; --acier2:#1d1d21; --sang:#b3001b; --sang-vif:#ff1a33;
+    --os:#e9e2cf; --cendre:#7a7672; --toxique:#9dff3a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; padding:20px 16px 32px;
+    display:flex; flex-direction:column; align-items:center;
+    font-family:'Oswald',Impact,sans-serif; color:var(--os); letter-spacing:.04em;
+    background:
+      radial-gradient(ellipse at 50% -10%, rgba(179,0,27,.45), transparent 60%),
+      radial-gradient(ellipse at 50% 120%, rgba(179,0,27,.25), transparent 55%),
+      var(--noir);
+    overflow-x:hidden;
+  }
+  /* Grain */
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.18; z-index:0;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  /* Vignette */
+  body::after{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.85) 100%);
+  }
+  main{position:relative; z-index:1; width:min(94vw,460px); display:flex; flex-direction:column; align-items:center}
+
+  h1{
+    font-family:'UnifrakturCook',serif; font-weight:700; font-size:3.2rem; line-height:1;
+    margin:4px 0 2px; color:var(--os);
+    text-shadow:0 0 2px #000, 0 0 18px rgba(255,26,51,.55), 3px 3px 0 var(--sang);
+  }
+  .sous{font-size:.72rem; color:var(--cendre); text-transform:uppercase; letter-spacing:.45em; margin-bottom:18px}
+
+  .barre{display:flex; gap:10px; width:100%}
+  select,button{
+    font:inherit; text-transform:uppercase; letter-spacing:.12em; color:var(--os);
+    background:linear-gradient(180deg,var(--acier2),var(--acier));
+    border:1px solid #2c2c31; border-radius:3px; padding:12px 14px; cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 2px 8px rgba(0,0,0,.6);
+  }
+  select{flex:1; min-width:0; appearance:none; -webkit-appearance:none;
+    background-image:linear-gradient(45deg,transparent 50%,var(--sang-vif) 50%),linear-gradient(135deg,var(--sang-vif) 50%,transparent 50%),linear-gradient(180deg,var(--acier2),var(--acier));
+    background-position:calc(100% - 18px) 52%,calc(100% - 12px) 52%,0 0;
+    background-size:6px 6px,6px 6px,100% 100%; background-repeat:no-repeat; padding-right:34px}
+  #start{
+    font-weight:700; color:#fff; border-color:var(--sang);
+    background:linear-gradient(180deg,#d4001f,#7a0012);
+    box-shadow:0 0 18px rgba(255,26,51,.45), inset 0 1px 0 rgba(255,255,255,.15);
+  }
+  #start.off{background:linear-gradient(180deg,var(--acier2),var(--acier)); border-color:#2c2c31; box-shadow:none; color:var(--cendre)}
+
+  .ecran{
+    position:relative; width:100%; margin-top:18px; padding:18px 16px 14px;
+    background:linear-gradient(180deg,rgba(20,20,22,.92),rgba(8,8,9,.95));
+    border:1px solid #26262b; border-radius:4px;
+    box-shadow:inset 0 0 40px rgba(0,0,0,.9), 0 0 0 1px rgba(179,0,27,.2), 0 10px 30px rgba(0,0,0,.7);
+    text-align:center;
+  }
+  .ecran::before,.ecran::after{ /* rivets */
+    content:""; position:absolute; top:8px; width:7px; height:7px; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#555,#111);
+  }
+  .ecran::before{left:8px} .ecran::after{right:8px}
+
+  #note{
+    font-family:'UnifrakturCook',serif; font-size:6rem; line-height:1; min-height:6.2rem;
+    color:var(--os); transition:color .15s, text-shadow .15s;
+    text-shadow:0 0 1px #000;
+  }
+  #freq{color:var(--cendre); min-height:1.3rem; font-size:.9rem; letter-spacing:.08em}
+  #status{font-size:1.15rem; font-weight:700; text-transform:uppercase; letter-spacing:.25em; min-height:1.8rem; margin:8px 0 4px; transition:color .15s}
+
+  #meter{position:relative; width:100%; height:64px; margin:10px 0 4px}
+  #scale{
+    position:absolute; left:0; right:0; top:28px; height:8px; border-radius:1px;
+    background:linear-gradient(90deg,var(--sang) 0%,#3a0008 38%,#1a1a1a 47%,#2a2a2a 50%,#1a1a1a 53%,#3a0008 62%,var(--sang) 100%);
+    box-shadow:inset 0 0 6px #000;
+  }
+  .tick{position:absolute; top:44px; font-size:.68rem; color:var(--cendre); transform:translateX(-50%)}
+  .cran{position:absolute; top:22px; width:1px; height:20px; background:#3a3a40; transform:translateX(-.5px)}
+  .cran.c0{background:var(--os); height:28px; top:18px; width:2px}
+  /* Aiguille en lame */
+  #needle{
+    position:absolute; top:4px; left:50%; width:0; height:0; transform:translateX(-7px);
+    border-left:7px solid transparent; border-right:7px solid transparent; border-top:42px solid var(--os);
+    filter:drop-shadow(0 0 4px rgba(233,226,207,.5));
+    transition:left .12s linear, border-top-color .15s, filter .15s;
+  }
+
+  #strings{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; margin-top:18px}
+  #strings button{padding:12px 4px; text-align:center; line-height:1.25; font-size:1.05rem; position:relative}
+  #strings button small{display:block; font-size:.7rem; color:var(--cendre); letter-spacing:.06em}
+  #strings button .num{position:absolute; top:4px; left:7px; font-size:.62rem; color:var(--sang-vif)}
+  #strings button.act{border-color:var(--sang-vif); box-shadow:0 0 14px rgba(255,26,51,.55), inset 0 0 12px rgba(179,0,27,.35)}
+  #strings button.act.juste{border-color:var(--toxique); box-shadow:0 0 16px rgba(157,255,58,.55), inset 0 0 12px rgba(157,255,58,.2)}
+
+  p.help{color:#5a5754; font-size:.74rem; text-align:center; margin-top:22px; line-height:1.5; letter-spacing:.03em; font-family:system-ui,sans-serif}
+
+  /* États */
+  body.juste #note{color:var(--toxique); text-shadow:0 0 22px rgba(157,255,58,.7), 0 0 2px #000}
+  body.juste #needle{border-top-color:var(--toxique); filter:drop-shadow(0 0 8px rgba(157,255,58,.9))}
+  body.loin #note{animation:tremble .09s infinite}
+  @keyframes tremble{0%{transform:translate(0,0)}25%{transform:translate(-1px,1px)}50%{transform:translate(1px,-1px)}75%{transform:translate(-1px,-1px)}100%{transform:translate(1px,1px)}}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<h1>Accordeur guitare</h1>
+<main>
+  <h1>Abysse</h1>
+  <div class="sous">Accordeur</div>
 
-<select id="tuning" aria-label="Accordage"></select>
-<button id="start">Démarrer le micro</button>
+  <div class="barre">
+    <select id="tuning" aria-label="Accordage"></select>
+    <button id="start">Micro</button>
+  </div>
 
-<div id="note">—</div>
-<div id="freq">&nbsp;</div>
-<div id="status">Joue une corde pour commencer.</div>
+  <section class="ecran">
+    <div id="note">—</div>
+    <div id="freq">&nbsp;</div>
+    <div id="meter">
+      <div id="scale"></div>
+      <span class="cran" style="left:10%"></span><span class="cran" style="left:20%"></span><span class="cran" style="left:30%"></span><span class="cran" style="left:40%"></span>
+      <span class="cran c0" style="left:50%"></span>
+      <span class="cran" style="left:60%"></span><span class="cran" style="left:70%"></span><span class="cran" style="left:80%"></span><span class="cran" style="left:90%"></span>
+      <span class="tick" style="left:2%">-50</span>
+      <span class="tick" style="left:25%">-25</span>
+      <span class="tick" style="left:50%">0</span>
+      <span class="tick" style="left:75%">+25</span>
+      <span class="tick" style="left:98%">+50</span>
+      <div id="needle"></div>
+    </div>
+    <div id="status">Silence</div>
+  </section>
 
-<div id="meter">
-  <div id="scale"></div>
-  <div id="center"></div>
-  <span class="tick" style="left:0%">-50</span>
-  <span class="tick" style="left:25%">-25</span>
-  <span class="tick" style="left:50%">0</span>
-  <span class="tick" style="left:75%">+25</span>
-  <span class="tick" style="left:100%">+50</span>
-  <div id="needle"></div>
-</div>
+  <div id="strings"></div>
 
-<div id="strings"></div>
-
-<p class="help">Clique sur une corde pour entendre la note de référence. Le micro détecte la corde la plus proche de la note jouée. Précision d'environ 2 cents dans une pièce calme. Les cordes basses captent moins bien au micro; une sortie directe donne de meilleurs résultats.</p>
+  <p class="help">Touche une corde pour entendre la note de référence. Le micro détecte la corde la plus proche. Précision d'environ 2 cents dans une pièce calme.</p>
+</main>
 
 <script>
 const TUNINGS = {
@@ -56,7 +155,6 @@ const TUNINGS = {
   "Ré grave (Drop D)": [["Ré",73.42],["La",110.00],["Ré",146.83],["Sol",196.00],["Si",246.94],["Mi",329.63]],
   "La♯ (A#)": [["La♯",116.54],["Ré♯",155.56],["Sol♯",207.65],["Do♯",277.18],["Fa",349.23],["La♯",466.16]]
 };
-const NAMES_CHROMA = ["Do","Do♯","Ré","Ré♯","Mi","Fa","Fa♯","Sol","Sol♯","La","La♯","Si"];
 
 const sel = document.getElementById('tuning');
 const startBtn = document.getElementById('start');
@@ -65,21 +163,27 @@ const freqEl = document.getElementById('freq');
 const statusEl = document.getElementById('status');
 const needle = document.getElementById('needle');
 const stringsBox = document.getElementById('strings');
+const body = document.body;
+
+const ROUGE = '#ff1a33', OS = '#e9e2cf', TOX = '#9dff3a';
 
 let strings = [];
-let audioCtx = null;
-let stream = null, analyser = null, buf = null, running = false;
+let audioCtx = null, stream = null, analyser = null, buf = null, running = false;
 let hist = [];
 
+try { const t = localStorage.getItem('accordage'); if (t && TUNINGS[t]) sel.dataset.init = t; } catch(e){}
 Object.keys(TUNINGS).forEach(k => sel.add(new Option(k, k)));
-sel.onchange = () => { strings = TUNINGS[sel.value]; renderStrings(); reset(); };
+if (sel.dataset.init) sel.value = sel.dataset.init;
+sel.onchange = () => {
+  strings = TUNINGS[sel.value]; renderStrings(); reset();
+  try { localStorage.setItem('accordage', sel.value); } catch(e){}
+};
 
 function renderStrings(){
   stringsBox.innerHTML = '';
   strings.forEach((s, i) => {
     const b = document.createElement('button');
-    b.dataset.i = i;
-    b.innerHTML = `${s[0]}<br><small>${s[1].toFixed(2)} Hz</small>`;
+    b.innerHTML = `<span class="num">${strings.length - i}</span>${s[0]}<small>${s[1].toFixed(2)} Hz</small>`;
     b.onclick = () => playRef(s[1]);
     stringsBox.appendChild(b);
   });
@@ -94,8 +198,7 @@ function playRef(f){
   const ctx = getCtx();
   if(ctx.state === 'suspended') ctx.resume();
   const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'sine';
-  o.frequency.value = f;
+  o.type = 'sine'; o.frequency.value = f;
   o.connect(g); g.connect(ctx.destination);
   g.gain.setValueAtTime(0, ctx.currentTime);
   g.gain.linearRampToValueAtTime(0.3, ctx.currentTime + 0.02);
@@ -108,10 +211,11 @@ async function startMic(){
   if(ctx.state === 'suspended') await ctx.resume();
   try {
     stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
     });
   } catch(e) {
-    statusEl.textContent = "Accès au micro refusé ou indisponible.";
+    statusEl.textContent = "Micro refusé";
+    statusEl.style.color = ROUGE;
     return;
   }
   const src = ctx.createMediaStreamSource(stream);
@@ -120,8 +224,9 @@ async function startMic(){
   src.connect(analyser);
   buf = new Float32Array(analyser.fftSize);
   running = true;
-  startBtn.textContent = "Arrêter le micro";
+  startBtn.textContent = "Couper";
   startBtn.classList.add('off');
+  statusEl.textContent = "Joue une corde";
   loop();
 }
 
@@ -129,7 +234,7 @@ function stopMic(){
   running = false;
   if(stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
-  startBtn.textContent = "Démarrer le micro";
+  startBtn.textContent = "Micro";
   startBtn.classList.remove('off');
   reset();
 }
@@ -139,19 +244,16 @@ startBtn.onclick = () => running ? stopMic() : startMic();
 function loop(){
   if(!running) return;
   analyser.getFloatTimeDomainData(buf);
-  const f = detectPitch(buf, audioCtx.sampleRate);
-  update(f);
+  update(detectPitch(buf, audioCtx.sampleRate));
   requestAnimationFrame(loop);
 }
 
 // Autocorrélation avec interpolation parabolique
 function detectPitch(b, sr){
-  let r0 = 0, rms = 0;
-  for(let i = 0; i < b.length; i++){ r0 += b[i]*b[i]; }
-  rms = Math.sqrt(r0 / b.length);
-  if(rms < 0.01) return null;
-
-  const minL = Math.floor(sr / 400), maxL = Math.floor(sr / 60);
+  let r0 = 0;
+  for(let i = 0; i < b.length; i++) r0 += b[i]*b[i];
+  if(Math.sqrt(r0 / b.length) < 0.01) return null;
+  const minL = Math.floor(sr / 520), maxL = Math.floor(sr / 60);
   const corr = new Float32Array(maxL + 2);
   let best = -Infinity, bestLag = -1;
   for(let lag = minL - 1; lag <= maxL + 1; lag++){
@@ -161,68 +263,68 @@ function detectPitch(b, sr){
     if(lag >= minL && lag <= maxL && s > best){ best = s; bestLag = lag; }
   }
   if(bestLag < 0 || best / r0 < 0.5) return null;
-
   const y0 = corr[bestLag-1], y1 = corr[bestLag], y2 = corr[bestLag+1];
-  const denom = (y0 - 2*y1 + y2);
-  const shift = denom !== 0 ? 0.5 * (y0 - y2) / denom : 0;
+  const d = (y0 - 2*y1 + y2);
+  const shift = d !== 0 ? 0.5 * (y0 - y2) / d : 0;
   return sr / (bestLag + shift);
 }
 
 function update(f){
-  if(!f){
-    hist = [];
-    return;
-  }
+  if(!f){ hist = []; return; }
   hist.push(f);
   if(hist.length > 5) hist.shift();
   const sorted = [...hist].sort((a,b)=>a-b);
   const med = sorted[Math.floor(sorted.length/2)];
 
-  // Corde la plus proche
   let idx = 0, minDiff = Infinity;
   strings.forEach((s, i) => {
     const d = Math.abs(1200 * Math.log2(med / s[1]));
     if(d < minDiff){ minDiff = d; idx = i; }
   });
-  // Ignore les sons trop éloignés de toutes les cordes (plus de 1 ton)
   if(minDiff > 200){
     noteEl.textContent = "—";
     freqEl.textContent = `${med.toFixed(1)} Hz`;
-    statusEl.textContent = "Son hors plage des cordes de cet accordage.";
+    statusEl.textContent = "Hors plage";
+    statusEl.style.color = 'var(--cendre)';
+    body.classList.remove('juste','loin');
     return;
   }
 
   const target = strings[idx];
   const cents = 1200 * Math.log2(med / target[1]);
   const c = Math.max(-50, Math.min(50, cents));
+  const juste = Math.abs(cents) <= 3;
 
   noteEl.textContent = target[0];
   freqEl.textContent = `${med.toFixed(1)} Hz · corde ${strings.length - idx} · ${cents>=0?'+':''}${cents.toFixed(0)} cents`;
 
-  let color, msg;
-  if(Math.abs(cents) <= 3){ color = '#3fb950'; msg = "Juste"; }
-  else if(cents > 0){ color = '#d29922'; msg = "Trop haut : détends la corde"; }
-  else { color = '#d29922'; msg = "Trop bas : serre la corde"; }
-  if(Math.abs(cents) > 25) color = '#f85149';
-  statusEl.textContent = msg;
-  statusEl.style.color = color;
-  noteEl.style.color = color;
-  needle.style.left = (50 + c) + '%';
-  needle.style.background = color;
+  body.classList.toggle('juste', juste);
+  body.classList.toggle('loin', Math.abs(cents) > 25);
 
-  [...stringsBox.children].forEach((btn, i) => btn.classList.toggle('act', i === idx));
+  if(juste){ statusEl.textContent = "Juste"; statusEl.style.color = TOX; noteEl.style.color = ''; }
+  else if(cents > 0){ statusEl.textContent = "Trop haut ▼ détends"; statusEl.style.color = ROUGE; noteEl.style.color = ROUGE; }
+  else { statusEl.textContent = "Trop bas ▲ serre"; statusEl.style.color = ROUGE; noteEl.style.color = ROUGE; }
+
+  needle.style.left = (50 + c) + '%';
+  needle.style.borderTopColor = juste ? '' : (Math.abs(cents) > 25 ? ROUGE : OS);
+
+  [...stringsBox.children].forEach((btn, i) => {
+    btn.classList.toggle('act', i === idx);
+    btn.classList.toggle('juste', i === idx && juste);
+  });
 }
 
 function reset(){
   hist = [];
+  body.classList.remove('juste','loin');
   noteEl.textContent = "—";
-  noteEl.style.color = '#e8e8ea';
+  noteEl.style.color = '';
   freqEl.innerHTML = "&nbsp;";
-  statusEl.textContent = running ? "Joue une corde." : "Joue une corde pour commencer.";
-  statusEl.style.color = '#e8e8ea';
+  statusEl.textContent = running ? "Joue une corde" : "Silence";
+  statusEl.style.color = '';
   needle.style.left = '50%';
-  needle.style.background = '#e8e8ea';
-  [...stringsBox.children].forEach(btn => btn.classList.remove('act'));
+  needle.style.borderTopColor = '';
+  [...stringsBox.children].forEach(btn => btn.classList.remove('act','juste'));
 }
 
 strings = TUNINGS[sel.value];
