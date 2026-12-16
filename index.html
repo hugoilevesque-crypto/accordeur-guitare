@@ -122,20 +122,69 @@
   body.juste #needle{border-top-color:var(--toxique); filter:drop-shadow(0 0 8px rgba(157,255,58,.9))}
   body.loin #note{animation:tremble .09s infinite}
   @keyframes tremble{0%{transform:translate(0,0)}25%{transform:translate(-1px,1px)}50%{transform:translate(1px,-1px)}75%{transform:translate(-1px,-1px)}100%{transform:translate(1px,1px)}}
+  /* Onglets */
+  .onglets{display:flex; width:100%; margin:-6px 0 14px; border-bottom:1px solid #2c2c31}
+  .onglets button{flex:1; background:none; border:none; box-shadow:none; border-radius:0; color:var(--cendre); padding:10px; border-bottom:2px solid transparent; margin-bottom:-1px}
+  .onglets button.on{color:var(--os); border-bottom-color:var(--sang-vif); text-shadow:0 0 10px rgba(255,26,51,.5)}
+  body.gammes #start{display:none}
+
+  /* Gammes */
+  #vue-gammes{width:100%}
+  .ctrl{display:flex; flex-wrap:wrap; gap:8px; width:100%; margin-top:10px; align-items:end}
+  .ctrl label{display:flex; flex-direction:column; gap:3px; font-size:.62rem; color:var(--cendre); text-transform:uppercase; letter-spacing:.2em; flex:1; min-width:90px}
+  .ctrl label.large{flex:2.2; min-width:170px}
+  .ctrl select{width:100%; padding:9px 30px 9px 10px; font-size:.9rem}
+  #g-jouer{padding:9px 14px; font-size:.85rem}
+  #g-notes{font-size:.95rem; letter-spacing:.15em; color:var(--os); flex:1}
+  #pivoter{display:none; margin-top:12px; padding:8px; font-size:.8rem; color:var(--sang-vif); text-align:center; border:1px dashed #5a0010; border-radius:3px}
+  @media (orientation:portrait){ body.gammes #pivoter{display:block} }
+  #manche-boite{width:100%; overflow-x:auto; margin-top:12px; -webkit-overflow-scrolling:touch}
+  #manche{display:block; min-width:900px; width:100%; height:auto; user-select:none; -webkit-user-select:none}
+  #manche .case{cursor:pointer}
+  #manche text{font-family:'Oswald',Impact,sans-serif; pointer-events:none}
+  .pc-titre{margin-top:14px; font-size:.7rem; color:var(--cendre); text-transform:uppercase; letter-spacing:.2em}
+  .pc-titre small{text-transform:none; letter-spacing:.03em}
+  #g-pc{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px}
+  #g-pc button{padding:8px 12px; font-size:.95rem; min-width:56px}
+  #g-pc button.on{border-color:var(--toxique); color:var(--toxique); box-shadow:0 0 12px rgba(157,255,58,.4)}
+
+  /* Téléphone à l'horizontale : tout compacter */
+  @media (orientation:landscape) and (max-height:540px){
+    body{padding:8px 14px 16px}
+    main{width:min(98vw,1100px)}
+    h1{font-size:1.9rem; margin:0}
+    .sous{display:none}
+    .onglets{margin:2px 0 8px}
+    .onglets button{padding:6px}
+    .barre select,.barre button{padding:7px 12px}
+    body.gammes h1{display:none}
+    body.gammes .barre{position:absolute; top:0; right:0; width:auto}
+    body.gammes .barre select{width:200px; flex:none}
+    body.gammes .onglets{width:55%; align-self:flex-start}
+    .ctrl{margin-top:4px}
+    .ctrl select{padding:6px 28px 6px 8px}
+    #manche-boite{margin-top:6px}
+    #manche{min-width:0}
+    p.help{margin-top:8px}
+  }
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
   <h1>Abysse</h1>
-  <div class="sous">Accordeur</div>
+  <nav class="onglets" role="tablist">
+    <button role="tab" data-vue="accordeur" class="on">Accordeur</button>
+    <button role="tab" data-vue="gammes">Gammes</button>
+  </nav>
 
   <div class="barre">
     <select id="tuning" aria-label="Accordage"></select>
-    <button id="son" aria-label="Type de son de référence">Saturé</button>
+    <button id="son" aria-label="Type de son">Saturé</button>
     <button id="start">Micro</button>
   </div>
 
+  <div id="vue-accordeur">
   <section class="ecran">
     <div id="note">—</div>
     <div id="freq">&nbsp;</div>
@@ -157,6 +206,24 @@
   <div id="strings"></div>
 
   <p class="help">Touche une corde, ou la grosse note, pour entendre la corde. Le bouton Saturé/Clean change le son. Le micro détecte la corde la plus proche. Précision d'environ 2 cents dans une pièce calme.</p>
+  </div>
+
+  <div id="vue-gammes" hidden>
+    <div class="ctrl">
+      <label>Tonique<select id="g-tonique"></select></label>
+      <label class="large">Gamme<select id="g-gamme"></select></label>
+      <label>Position<select id="g-pos"></select></label>
+    </div>
+    <div class="ctrl">
+      <button id="g-jouer">▶ Jouer la gamme</button>
+      <span id="g-notes"></span>
+    </div>
+    <div id="pivoter">↻ Tourne ton téléphone à l'horizontale pour voir tout le manche</div>
+    <div id="manche-boite"><svg id="manche" role="img" aria-label="Manche de guitare"></svg></div>
+    <div class="pc-titre">Accords de puissance de la tonalité <small>(touche pour entendre et voir les formes)</small></div>
+    <div id="g-pc"></div>
+    <p class="help">Touche une case pour l'entendre. Rouge : tonique. Os : notes de la gamme. Contour vert : forme d'accord de puissance choisie.</p>
+  </div>
 </main>
 
 <script>
@@ -273,18 +340,12 @@ function courbeDisto(){
   return courbe;
 }
 
-let voixEnCours = null;
-function playRef(f){
-  const ctx = getCtx();
-  if(ctx.state === 'suspended') ctx.resume();
-  if(voixEnCours){ try{ voixEnCours.stop(); }catch(e){} }
-  const t = ctx.currentTime, dur = lourd ? 4 : 3.5;
-  const src = ctx.createBufferSource();
-  src.buffer = pluck(ctx, f, dur);
+// Chaîne d'ampli : renvoie l'entrée; tout ce qui y entre passe par la même disto
+function chaine(ctx, t, dur){
   const out = ctx.createGain();
   out.gain.setValueAtTime(1, t);
-  out.gain.setTargetAtTime(0, t + dur - 0.6, 0.15);
-
+  out.gain.setTargetAtTime(0, t + Math.max(0.05, dur - 0.6), Math.min(0.15, dur / 4));
+  out.connect(ctx.destination);
   if(lourd){
     const pre = ctx.createBiquadFilter(); pre.type = 'highpass'; pre.frequency.value = 35;
     const gain = ctx.createGain(); gain.gain.value = 6;
@@ -293,16 +354,37 @@ function playRef(f){
     const grave = ctx.createBiquadFilter(); grave.type = 'lowshelf'; grave.frequency.value = 120; grave.gain.value = 5;
     const baffle = ctx.createBiquadFilter(); baffle.type = 'lowpass'; baffle.frequency.value = 4800; baffle.Q.value = 0.9;
     const vol = ctx.createGain(); vol.gain.value = 0.22;
-    src.connect(pre); pre.connect(gain); gain.connect(ws); ws.connect(creux);
+    pre.connect(gain); gain.connect(ws); ws.connect(creux);
     creux.connect(grave); grave.connect(baffle); baffle.connect(vol); vol.connect(out);
-  } else {
-    const ton = ctx.createBiquadFilter(); ton.type = 'lowpass'; ton.frequency.value = 3500;
-    const vol = ctx.createGain(); vol.gain.value = 0.7;
-    src.connect(ton); ton.connect(vol); vol.connect(out);
+    return pre;
   }
-  out.connect(ctx.destination);
-  src.start(t); src.stop(t + dur);
-  voixEnCours = src;
+  const ton = ctx.createBiquadFilter(); ton.type = 'lowpass'; ton.frequency.value = 3500;
+  const vol = ctx.createGain(); vol.gain.value = 0.7;
+  ton.connect(vol); vol.connect(out);
+  return ton;
+}
+
+// Joue une ou plusieurs notes (accord) ensemble, à l'instant t (secondes AudioContext)
+function jouer(freqs, t, dur){
+  const ctx = getCtx();
+  const entree = chaine(ctx, t, dur);
+  const g = ctx.createGain(); g.gain.value = 1 / Math.sqrt(freqs.length);
+  g.connect(entree);
+  return freqs.map(f => {
+    const src = ctx.createBufferSource();
+    src.buffer = pluck(ctx, f, dur);
+    src.connect(g); src.start(t); src.stop(t + dur);
+    return src;
+  });
+}
+
+let voixEnCours = [];
+function couper(){ voixEnCours.forEach(s => { try{ s.stop(); }catch(e){} }); voixEnCours = []; }
+function playRef(f, dur){
+  const ctx = getCtx();
+  if(ctx.state === 'suspended') ctx.resume();
+  couper();
+  voixEnCours = jouer(Array.isArray(f) ? f : [f], ctx.currentTime, dur || (lourd ? 4 : 3.5));
 }
 
 // Toucher la grosse note rejoue la corde active
@@ -443,6 +525,291 @@ function reset(){
 
 strings = TUNINGS[sel.value];
 renderStrings();
+
+/* ================= GAMMES ================= */
+const GAMMES = {
+  "Base métal": {
+    "Mineure naturelle (éolien)": [0,2,3,5,7,8,10],
+    "Pentatonique mineure":       [0,3,5,7,10],
+    "Blues":                      [0,3,5,6,7,10],
+    "Phrygien":                   [0,1,3,5,7,8,10],
+    "Mineure harmonique":         [0,2,3,5,7,8,11],
+    "Pentatonique majeure":       [0,2,4,7,9]
+  },
+  "Sombres et exotiques": {
+    "Phrygien dominant":          [0,1,4,5,7,8,10],
+    "Locrien":                    [0,1,3,5,6,8,10],
+    "Double harmonique (arabe)":  [0,1,4,5,7,8,11],
+    "Hongroise mineure":          [0,2,3,6,7,8,11],
+    "Hirajōshi (japonaise)":      [0,2,3,7,8]
+  },
+  "Modes": {
+    "Ionien (majeur)":            [0,2,4,5,7,9,11],
+    "Dorien":                     [0,2,3,5,7,9,10],
+    "Phrygien ":                  [0,1,3,5,7,8,10],
+    "Lydien":                     [0,2,4,6,7,9,11],
+    "Mixolydien":                 [0,2,4,5,7,9,10],
+    "Éolien":                     [0,2,3,5,7,8,10],
+    "Locrien ":                   [0,1,3,5,6,8,10]
+  },
+  "Dissonantes": {
+    "Diminuée demi-ton/ton":      [0,1,3,4,6,7,9,10],
+    "Diminuée ton/demi-ton":      [0,2,3,5,6,8,9,11],
+    "Ton entier":                 [0,2,4,6,8,10],
+    "Chromatique":                [0,1,2,3,4,5,6,7,8,9,10,11]
+  }
+};
+const FLATS = {};
+for (const g in GROUPS) for (const k in GROUPS[g]) FLATS[k] = !!GROUPS[g][k].b;
+
+const NB_CASES = 24;
+const gTon = document.getElementById('g-tonique');
+const gGam = document.getElementById('g-gamme');
+const gPos = document.getElementById('g-pos');
+const gNotes = document.getElementById('g-notes');
+const gPc = document.getElementById('g-pc');
+const svg = document.getElementById('manche');
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+let gamme = [], tonique = 0, pcChoisi = null, tonManuelle = false;
+// Orthographe : pour une gamme, choisir dièses ou bémols pour avoir une lettre par note (C D♭ E♭… plutôt que C C♯ D♯…)
+function nomsNotes(){
+  if (!gamme.length || gamme.length > 8) return FLATS[sel.value] ? FLAT : SHARP;
+  const score = arr => { const n = gamme.map(d => arr[(tonique + d) % 12]);
+    return new Set(n.map(x => x[0])).size * 10 - n.filter(x => x.length > 1).length; };
+  const a = score(SHARP), b = score(FLAT);
+  return a === b ? (FLATS[sel.value] ? FLAT : SHARP) : (b > a ? FLAT : SHARP);
+}
+const midiCorde = () => GROUPS_M[sel.value];
+const GROUPS_M = {};
+for (const g in GROUPS) for (const k in GROUPS[g]) GROUPS_M[k] = GROUPS[g][k].m;
+const freqMidi = m => 440 * Math.pow(2, (m - 69) / 12);
+
+for (const g in GAMMES) {
+  const og = document.createElement('optgroup'); og.label = g;
+  for (const k in GAMMES[g]) og.appendChild(new Option(k.trim(), g + '|' + k));
+  gGam.appendChild(og);
+}
+try { const s = localStorage.getItem('gamme'); if (s && [...gGam.options].some(o => o.value === s)) gGam.value = s; } catch(e){}
+
+function remplirToniques(){
+  const v = tonique;
+  gTon.innerHTML = '';
+  for (let i = 0; i < 12; i++) gTon.add(new Option(SHARP[i] === FLAT[i] ? SHARP[i] : SHARP[i] + ' / ' + FLAT[i], i));
+  gTon.value = v;
+}
+
+// Positions : fenêtre de 5 cases qui part de chaque note de la gamme sur la corde la plus grave
+function positions(){
+  const bas = midiCorde()[0];
+  const debuts = [];
+  for (let f = 0; f < 12; f++) if (gamme.includes(((bas + f - tonique) % 12 + 12) % 12)) debuts.push(f);
+  // commencer par la tonique
+  const iT = debuts.findIndex(f => ((bas + f - tonique) % 12 + 12) % 12 === 0);
+  return iT > 0 ? debuts.slice(iT).concat(debuts.slice(0, iT)) : debuts;
+}
+function remplirPositions(){
+  const v = gPos.value;
+  gPos.innerHTML = '';
+  gPos.add(new Option('Tout le manche', 'tout'));
+  if (gamme.length < 12) positions().forEach((f, i) => gPos.add(new Option(`Pos. ${i+1} · case ${f}`, f)));
+  gPos.value = [...gPos.options].some(o => o.value === v) ? v : 'tout';
+}
+function fenetre(){
+  if (gPos.value === 'tout') return null;
+  const d = +gPos.value;
+  return [d === 0 ? 0 : d - 0, d + 4]; // 5 cases
+}
+const dansFenetre = (f, w) => !w || (f >= w[0] && f <= w[1]) || (f >= w[0] + 12 && f <= w[1] + 12);
+
+// Accords de puissance : degrés dont la quinte juste est dans la gamme
+function accordsPuissance(){
+  return gamme.filter(d => gamme.includes((d + 7) % 12)).map(d => (tonique + d) % 12);
+}
+
+// Géométrie du manche (cases qui rapetissent vers l'aigu)
+function geometrie(){
+  const nC = midiCorde().length;
+  const xs = [0, 46];          // x de la frette (fin de chaque case); case 0 = cordes à vide
+  let w = 52;
+  for (let f = 1; f <= NB_CASES; f++){ xs.push(xs[xs.length-1] + w); w *= 0.982; }
+  const H = 34, haut = 22, bas = 32;
+  return {nC, xs, largeur: xs[xs.length-1] + 10, H, haut, hauteur: haut + H*(nC-1) + bas,
+          y: s => haut + H*(nC-1-s)}; // s = 0 corde la plus grave, en bas
+}
+
+function el(tag, attrs, parent){
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+function formesPC(pc){
+  // Pour chaque tonique pc sur les 3 cordes graves : fondamentale, quinte, octave
+  const m = midiCorde(), out = new Set();
+  for (let s = 0; s < Math.min(3, m.length - 1); s++){
+    for (let f = 0; f <= NB_CASES; f++){
+      if ((m[s] + f) % 12 !== pc) continue;
+      const p = m[s] + f;
+      const f5 = p + 7 - m[s+1];
+      if (f5 < 0 || f5 > NB_CASES || Math.abs(f5 - f) > 4) continue;
+      out.add(s + ':' + f); out.add((s+1) + ':' + f5);
+      if (s + 2 < m.length){ const f8 = p + 12 - m[s+2]; if (f8 >= 0 && f8 <= NB_CASES && Math.abs(f8 - f) <= 4) out.add((s+2) + ':' + f8); }
+    }
+  }
+  return out;
+}
+
+function dessiner(){
+  const G = geometrie(), m = midiCorde(), noms = nomsNotes(), w = fenetre();
+  svg.setAttribute('viewBox', `0 0 ${G.largeur} ${G.hauteur}`);
+  svg.innerHTML = '';
+  // bois
+  const defs = el('defs', {}, svg);
+  const lg = el('linearGradient', {id:'bois', x1:0, y1:0, x2:0, y2:1}, defs);
+  el('stop', {offset:0, 'stop-color':'#1c1411'}, lg); el('stop', {offset:1, 'stop-color':'#0d0907'}, lg);
+  el('rect', {x:G.xs[1], y:G.haut-12, width:G.xs[NB_CASES+1]-G.xs[1], height:G.H*(G.nC-1)+24, fill:'url(#bois)', rx:2}, svg);
+  // zone de position
+  if (w){
+    [0,12].forEach(o => {
+      const a = Math.max(0, w[0]+o), b = w[1]+o;
+      if (a > NB_CASES) return;
+      const x1 = a === 0 ? 0 : G.xs[a], x2 = G.xs[Math.min(b, NB_CASES)+1];
+      el('rect', {x:x1, y:G.haut-14, width:x2-x1, height:G.H*(G.nC-1)+28, fill:'rgba(179,0,27,.13)', stroke:'rgba(255,26,51,.35)', 'stroke-dasharray':'4 3'}, svg);
+    });
+  }
+  // repères
+  [3,5,7,9,15,17,19,21].forEach(f => el('circle', {cx:(G.xs[f]+G.xs[f+1])/2, cy:G.haut+G.H*(G.nC-1)/2, r:5, fill:'#3a2f2a'}, svg));
+  [12,24].forEach(f => { const cx=(G.xs[f]+G.xs[f+1])/2, c=G.haut+G.H*(G.nC-1)/2; el('circle',{cx, cy:c-G.H, r:5, fill:'#3a2f2a'}, svg); el('circle',{cx, cy:c+G.H, r:5, fill:'#3a2f2a'}, svg); });
+  // frettes + sillet
+  for (let f = 1; f <= NB_CASES + 1; f++)
+    el('line', {x1:G.xs[f], x2:G.xs[f], y1:G.haut-12, y2:G.haut+G.H*(G.nC-1)+12, stroke: f===1 ? '#e9e2cf' : '#6b6660', 'stroke-width': f===1 ? 5 : 2}, svg);
+  // numéros de cases
+  for (let f = 0; f <= NB_CASES; f++){
+    const t = el('text', {x: f===0 ? 22 : (G.xs[f]+G.xs[f+1])/2, y:G.hauteur-6, 'text-anchor':'middle', 'font-size':11, fill: [3,5,7,9,12,15,17,19,21,24].includes(f) ? '#e9e2cf' : '#5a5754'}, svg);
+    t.textContent = f;
+  }
+  // cordes (plus épaisses vers le grave)
+  for (let s = 0; s < G.nC; s++)
+    el('line', {x1:G.xs[1], x2:G.xs[NB_CASES+1], y1:G.y(s), y2:G.y(s), stroke:'#8d8a86', 'stroke-width': 1 + (G.nC-1-s)*0.35 + (s<3?0.6:0)}, svg);
+
+  const pc = pcChoisi !== null ? formesPC(pcChoisi) : null;
+  // notes
+  for (let s = 0; s < G.nC; s++){
+    for (let f = 0; f <= NB_CASES; f++){
+      const midi = m[s] + f, deg = ((midi - tonique) % 12 + 12) % 12;
+      const cx = f === 0 ? 22 : (G.xs[f]+G.xs[f+1])/2, cy = G.y(s);
+      const g = el('g', {class:'case', 'data-s':s, 'data-f':f}, svg);
+      el('rect', {x: f===0 ? 0 : G.xs[f], y:cy-G.H/2, width: f===0 ? 44 : G.xs[f+1]-G.xs[f], height:G.H, fill:'transparent'}, g);
+      if (!gamme.includes(deg)) continue;
+      const actif = dansFenetre(f, w), estT = deg === 0;
+      const r = 12.5;
+      const forme = pc && pc.has(s + ':' + f);
+      const c = el('circle', {cx, cy, r, fill: estT ? '#c4001d' : '#e9e2cf', opacity: actif ? 1 : 0.18,
+        stroke: forme ? '#9dff3a' : (estT ? '#ff1a33' : '#000'), 'stroke-width': forme ? 3.5 : 1}, g);
+      if (estT && actif) c.setAttribute('filter', 'drop-shadow(0 0 4px rgba(255,26,51,.8))');
+      const t = el('text', {x:cx, y:cy+4.2, 'text-anchor':'middle', 'font-size':12, 'font-weight':700, fill: estT ? '#fff' : '#120c0a', opacity: actif ? 1 : 0.35}, g);
+      t.textContent = noms[midi % 12];
+    }
+  }
+}
+
+svg.addEventListener('click', e => {
+  const g = e.target.closest('.case'); if (!g) return;
+  const s = +g.dataset.s, f = +g.dataset.f;
+  playRef(freqMidi(midiCorde()[s] + f), lourd ? 1.6 : 1.8);
+  flash(s, f);
+});
+function flash(s, f){
+  const g = svg.querySelector(`.case[data-s="${s}"][data-f="${f}"] circle`);
+  if (!g) return;
+  const r = g.getAttribute('r'); g.setAttribute('r', r * 1.3);
+  setTimeout(() => g.setAttribute('r', r), 180);
+}
+
+// Chemin montant puis descendant sur une octave, dans la position choisie (ou autour de la tonique grave)
+function cheminGamme(){
+  const m = midiCorde(), w = fenetre();
+  let fDebut;
+  if (w){ fDebut = w[0]; } else { fDebut = ((tonique - m[0]) % 12 + 12) % 12; }
+  const zone = [Math.max(0, fDebut - 1), fDebut + 5];
+  // tonique la plus grave dans la zone
+  let depart = null;
+  for (let s = 0; s < m.length && !depart; s++)
+    for (let f = zone[0]; f <= zone[1]; f++) if (((m[s]+f - tonique) % 12 + 12) % 12 === 0){ depart = m[s]+f; break; }
+  if (depart === null) depart = m[0] + ((tonique - m[0]) % 12 + 12) % 12;
+  const pitches = gamme.map(d => depart + d).concat([depart + 12]);
+  const cases = []; let sCur = 0;
+  for (const p of pitches){
+    let trouve = null;
+    for (let s = sCur; s < m.length; s++){ const f = p - m[s]; if (f >= zone[0] && f <= zone[1] + 1){ trouve = [s, f]; break; } }
+    if (!trouve) for (let s = 0; s < m.length; s++){ const f = p - m[s]; if (f >= 0 && f <= NB_CASES){ trouve = [s, f]; } }
+    if (trouve){ cases.push(trouve); sCur = trouve[0]; }
+  }
+  return cases.concat(cases.slice(0, -1).reverse());
+}
+
+let lecture = [];
+document.getElementById('g-jouer').onclick = () => {
+  const ctx = getCtx(); if (ctx.state === 'suspended') ctx.resume();
+  couper(); lecture.forEach(clearTimeout); lecture = [];
+  const m = midiCorde(), pas = 0.24, t0 = ctx.currentTime + 0.05;
+  cheminGamme().forEach(([s, f], i) => {
+    voixEnCours.push(...jouer([freqMidi(m[s] + f)], t0 + i*pas, lourd ? 0.5 : 0.7));
+    lecture.push(setTimeout(() => flash(s, f), (0.05 + i*pas) * 1000));
+  });
+};
+
+function majAccordsPuissance(){
+  const noms = nomsNotes();
+  gPc.innerHTML = '';
+  accordsPuissance().forEach(pc => {
+    const b = document.createElement('button');
+    b.textContent = noms[pc] + '5';
+    b.classList.toggle('on', pc === pcChoisi);
+    b.onclick = () => {
+      pcChoisi = pcChoisi === pc ? null : pc;
+      majAccordsPuissance(); dessiner();
+      if (pcChoisi === null) return;
+      // jouer la forme la plus grave
+      const m = midiCorde(); let f = ((pc - m[0]) % 12 + 12) % 12;
+      const p = m[0] + f;
+      playRef([freqMidi(p), freqMidi(p + 7), freqMidi(p + 12)], lourd ? 2.5 : 2.5);
+    };
+    gPc.appendChild(b);
+  });
+  if (!gPc.children.length) gPc.innerHTML = '<span style="color:var(--cendre);font-size:.85rem">Aucune quinte juste dans cette gamme.</span>';
+}
+
+function majGammes(){
+  const [g, k] = gGam.value.split('|');
+  gamme = GAMMES[g][k];
+  const noms = nomsNotes();
+  gNotes.textContent = gamme.map(d => noms[(tonique + d) % 12]).join(' · ');
+  if (pcChoisi !== null && !accordsPuissance().includes(pcChoisi)) pcChoisi = null;
+  remplirPositions(); majAccordsPuissance(); dessiner();
+}
+
+function toniqueParDefaut(){ tonique = midiCorde()[0] % 12; }
+toniqueParDefaut(); remplirToniques();
+gTon.onchange = () => { tonique = +gTon.value; tonManuelle = true; pcChoisi = null; majGammes(); };
+gGam.onchange = () => { try { localStorage.setItem('gamme', gGam.value); } catch(e){} majGammes(); };
+gPos.onchange = dessiner;
+sel.addEventListener('change', () => { if (!tonManuelle) toniqueParDefaut(); remplirToniques(); pcChoisi = null; majGammes(); });
+majGammes();
+
+// Onglets
+document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => {
+  const vue = b.dataset.vue;
+  document.querySelectorAll('.onglets button').forEach(x => x.classList.toggle('on', x === b));
+  document.getElementById('vue-accordeur').hidden = vue !== 'accordeur';
+  document.getElementById('vue-gammes').hidden = vue !== 'gammes';
+  document.body.classList.toggle('gammes', vue === 'gammes');
+  if (vue === 'gammes' && running) stopMic();
+  try { localStorage.setItem('vue', vue); } catch(e){}
+});
+try { const v = localStorage.getItem('vue'); if (v === 'gammes') document.querySelector('.onglets [data-vue="gammes"]').click(); } catch(e){}
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
