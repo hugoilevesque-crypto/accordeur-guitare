@@ -1,6 +1,6 @@
 // Hors ligne : la page passe par le réseau d'abord (pour recevoir les mises à jour),
 // puis la copie en cache si pas de connexion. Polices et icônes : cache d'abord.
-const CACHE = 'abysse-v2';
+const CACHE = 'abysse-v3';
 const BASE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

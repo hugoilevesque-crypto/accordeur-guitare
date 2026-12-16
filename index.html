@@ -136,8 +136,25 @@
   .ctrl select{width:100%; padding:9px 30px 9px 10px; font-size:.9rem}
   #g-jouer{padding:9px 14px; font-size:.85rem}
   #g-notes{font-size:.95rem; letter-spacing:.15em; color:var(--os); flex:1}
-  #pivoter{display:none; margin-top:12px; padding:8px; font-size:.8rem; color:var(--sang-vif); text-align:center; border:1px dashed #5a0010; border-radius:3px}
-  @media (orientation:portrait){ body.gammes #pivoter{display:block} }
+  #pivoter{display:block; width:100%; margin-top:12px; padding:10px; font-size:.9rem; color:var(--sang-vif); border-color:#5a0010}
+  .zm-barre{display:none}
+  /* Manche plein écran : pivoté par CSS, fonctionne même si la rotation auto du téléphone est bloquée */
+  body.plein #zone-manche{
+    position:fixed; z-index:50; background:var(--noir); padding:10px 14px; overflow:auto;
+    display:flex; flex-direction:column; justify-content:center;
+  }
+  body.plein .zm-barre{display:flex; gap:10px; align-items:center; margin-bottom:6px}
+  body.plein .zm-barre button{padding:8px 14px}
+  #zm-titre{flex:1; text-align:center; font-size:.9rem; letter-spacing:.12em; color:var(--os)}
+  body.plein #manche-boite{margin-top:0; overflow:visible}
+  body.plein #manche{min-width:0; width:100%; max-height:calc(100% - 10px)}
+  body.plein .pc-titre{margin-top:6px}
+  @media (orientation:portrait){
+    body.plein #zone-manche{width:100vh; height:100vw; top:0; left:100vw; transform-origin:top left; transform:rotate(90deg)}
+  }
+  @media (orientation:landscape){
+    body.plein #zone-manche{inset:0}
+  }
   #manche-boite{width:100%; overflow-x:auto; margin-top:12px; -webkit-overflow-scrolling:touch}
   #manche{display:block; min-width:900px; width:100%; height:auto; user-select:none; -webkit-user-select:none}
   #manche .case{cursor:pointer}
@@ -218,10 +235,17 @@
       <button id="g-jouer">▶ Jouer la gamme</button>
       <span id="g-notes"></span>
     </div>
-    <div id="pivoter">↻ Tourne ton téléphone à l'horizontale pour voir tout le manche</div>
-    <div id="manche-boite"><svg id="manche" role="img" aria-label="Manche de guitare"></svg></div>
-    <div class="pc-titre">Accords de puissance de la tonalité <small>(touche pour entendre et voir les formes)</small></div>
-    <div id="g-pc"></div>
+    <button id="pivoter">⤢ Manche plein écran</button>
+    <div id="zone-manche">
+      <div class="zm-barre">
+        <button id="zm-jouer">▶ Jouer</button>
+        <span id="zm-titre"></span>
+        <button id="zm-fermer" aria-label="Fermer">✕</button>
+      </div>
+      <div id="manche-boite"><svg id="manche" role="img" aria-label="Manche de guitare"></svg></div>
+      <div class="pc-titre">Accords de puissance de la tonalité <small>(touche pour entendre et voir les formes)</small></div>
+      <div id="g-pc"></div>
+    </div>
     <p class="help">Touche une case pour l'entendre. Rouge : tonique. Os : notes de la gamme. Contour vert : forme d'accord de puissance choisie.</p>
   </div>
 </main>
@@ -799,6 +823,13 @@ gPos.onchange = dessiner;
 sel.addEventListener('change', () => { if (!tonManuelle) toniqueParDefaut(); remplirToniques(); pcChoisi = null; majGammes(); });
 majGammes();
 
+// Plein écran du manche
+function majTitreZM(){ document.getElementById('zm-titre').textContent = noteTon() + ' ' + gGam.selectedOptions[0].text + ' · ' + sel.value; }
+const noteTon = () => nomsNotes()[tonique];
+document.getElementById('pivoter').onclick = () => { majTitreZM(); document.body.classList.add('plein'); };
+document.getElementById('zm-fermer').onclick = () => document.body.classList.remove('plein');
+document.getElementById('zm-jouer').onclick = () => document.getElementById('g-jouer').click();
+
 // Onglets
 document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => {
   const vue = b.dataset.vue;
@@ -807,6 +838,7 @@ document.querySelectorAll('.onglets button').forEach(b => b.onclick = () => {
   document.getElementById('vue-gammes').hidden = vue !== 'gammes';
   document.body.classList.toggle('gammes', vue === 'gammes');
   if (vue === 'gammes' && running) stopMic();
+  if (vue !== 'gammes') document.body.classList.remove('plein');
   try { localStorage.setItem('vue', vue); } catch(e){}
 });
 try { const v = localStorage.getItem('vue'); if (v === 'gammes') document.querySelector('.onglets [data-vue="gammes"]').click(); } catch(e){}
