@@ -170,6 +170,17 @@ const GROUPS = {
     "Drop B":  {m:[35,42,47,52,56,61]},
     "Drop A#": {m:[34,41,46,51,55,60]},
     "Drop A":  {m:[33,40,45,50,54,59]}
+  },
+  "7 cordes": {
+    "B Standard (7)": {m:[35,40,45,50,55,59,64]},
+    "Drop A (7)":     {m:[33,40,45,50,55,59,64]},
+    "A Standard (7)": {m:[33,38,43,48,53,57,62]},
+    "Drop G (7)":     {m:[31,38,43,48,53,57,62]}
+  },
+  "8 cordes": {
+    "F# Standard (8)": {m:[30,35,40,45,50,55,59,64]},
+    "Drop E (8)":      {m:[28,35,40,45,50,55,59,64]},
+    "E Standard (8)":  {m:[28,33,38,43,48,53,57,62]}
   }
 };
 const SHARP = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
@@ -209,6 +220,7 @@ sel.onchange = () => {
 
 function renderStrings(){
   stringsBox.innerHTML = '';
+  stringsBox.style.gridTemplateColumns = `repeat(${strings.length > 6 ? 4 : 3},1fr)`;
   strings.forEach((s, i) => {
     const b = document.createElement('button');
     b.innerHTML = `<span class="num">${strings.length - i}</span>${s[0]}<small>${s[1].toFixed(2)} Hz</small>`;
@@ -340,7 +352,7 @@ function loop(){
 
 // Autocorrélation avec interpolation parabolique
 function detectPitch(b, sr){
-  const minL = Math.floor(sr / 520), maxL = Math.floor(sr / 45);
+  const minL = Math.floor(sr / 520), maxL = Math.floor(sr / 37);
   const N = b.length - maxL - 2; // fenêtre constante : pas de biais vers les petits délais
   let r0 = 0;
   for(let i = 0; i < N; i++) r0 += b[i]*b[i];
